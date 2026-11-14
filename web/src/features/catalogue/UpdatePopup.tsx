@@ -51,13 +51,13 @@ export function UpdatePopup() {
   const [seen, setSeen] = useState(() => read(key) ?? new Date(Date.now() - FIRST_LOOK_DAYS * 86_400_000).toISOString());
 
   const fresh = useMemo(() => {
-    const rows = (list.data ?? []).filter((a) => a.created_at > seen);
+    const rows = (list.data ?? []).filter((a) => a.publish_at > seen);
     // The admins' own posts first, then catalogue additions; newest first within each.
     return [...rows.filter((a) => a.kind === 'announcement'), ...rows.filter((a) => a.kind !== 'announcement')];
   }, [list.data, seen]);
 
   const open = fresh.length > 0;
-  const newest = list.data?.[0]?.created_at;
+  const newest = list.data?.[0]?.publish_at;
 
   const dismiss = () => {
     const at = newest && newest > seen ? newest : new Date().toISOString();
@@ -109,7 +109,7 @@ export function UpdatePopup() {
               </p>
               <h2 id="upd-title" className="relative mt-1 pr-8 text-[26px] leading-tight font-medium">{lead.title}</h2>
               {lead.body && <p className="relative mt-2 text-sm whitespace-pre-line text-paper/80">{lead.body}</p>}
-              <p className="relative mt-3 text-xs text-paper/50">{relative(lead.created_at)}</p>
+              <p className="relative mt-3 text-xs text-paper/50">{relative(lead.publish_at)}</p>
             </div>
 
             {shown.length > 1 && (
@@ -122,7 +122,7 @@ export function UpdatePopup() {
                         <span className="block text-sm font-semibold">{a.title}</span>
                         {a.body && <span className="block line-clamp-2 text-[13px] text-ink-soft">{a.body}</span>}
                       </span>
-                      <span className="shrink-0 pt-0.5 text-xs text-ink-mute">{relative(a.created_at)}</span>
+                      <span className="shrink-0 pt-0.5 text-xs text-ink-mute">{relative(a.publish_at)}</span>
                     </button>
                   </motion.li>
                 ))}

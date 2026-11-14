@@ -76,12 +76,19 @@ export function CompanyList() {
 }
 
 function CompanyGrid({ companies, counts, muted }: { companies: Company[]; counts: Map<string, number>; muted?: boolean }) {
+  const [editing, setEditing] = useState<Company | null>(null);
   return (
+    <>
+    {editing && <EditCompany company={editing} onClose={() => setEditing(null)} />}
     <motion.ul variants={listParent} initial="hidden" animate="show" className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {companies.map((c) => {
         const n = counts.get(c.id) ?? 0;
         return (
-          <motion.li key={c.id} variants={listChild}>
+          <motion.li key={c.id} variants={listChild} className="relative">
+            <button type="button" onClick={() => setEditing(c)} aria-label={`Edit ${c.name}`} title="Edit name or logo"
+              className="absolute top-2 right-2 z-10 inline-flex h-8 items-center gap-1.5 rounded-full bg-card/95 px-3 text-xs font-semibold text-ink shadow-[var(--shadow-lift)] transition hover:bg-indigo hover:text-paper">
+              <Pencil className="size-3.5" /> Edit
+            </button>
             <Link to={`/admin/companies/${c.id}`} className="group block">
               <motion.div whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}>
                 <CompanyLogo path={c.logo_path} name={c.name} className={clsx('aspect-square w-full shadow-[var(--shadow-lift)] transition-shadow group-hover:shadow-[var(--shadow-pop)]', muted && 'opacity-60 grayscale')} />
@@ -93,6 +100,7 @@ function CompanyGrid({ companies, counts, muted }: { companies: Company[]; count
         );
       })}
     </motion.ul>
+    </>
   );
 }
 
@@ -308,7 +316,7 @@ export function CompanyDetail() {
           <p className="text-sm text-ink-mute">{products.data?.length ?? 0} products</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit</Button>
+          <Button variant="outline" size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit company</Button>
           <Button variant="ghost" size="sm" icon={c.is_active ? <EyeOff className="size-4" /> : <Eye className="size-4" />} onClick={toggle} loading={update.isPending}>
             {c.is_active ? 'Hide' : 'Show'}
           </Button>
@@ -381,7 +389,7 @@ export function CompanyDetail() {
 
 function AdminProductRow({ product: p, onOpen }: { product: ProductWithRefs; onOpen: () => void }) {
   return (
-    <button onClick={onOpen} className="flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-3 text-left transition hover:border-line-strong hover:shadow-[var(--shadow-lift)]">
+    <button onClick={onOpen} aria-label={`Edit ${p.name}`} className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-3 text-left transition hover:border-line-strong hover:shadow-[var(--shadow-lift)]">
       <ProductImage path={p.image_paths[0]} name={p.name} className={clsx('size-16 shrink-0', !p.is_active && 'opacity-50 grayscale')} rounded="rounded-xl" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-lg font-medium">{p.name}</p>
@@ -391,10 +399,13 @@ function AdminProductRow({ product: p, onOpen }: { product: ProductWithRefs; onO
           {p.colours.length ? ` · ${p.colours.length} colour${p.colours.length === 1 ? '' : 's'}` : ''}
         </p>
       </div>
-      <div className="text-right">
+      <div className="hidden text-right sm:block">
         <p className="tabular font-bold">{p.packs.length} pack{p.packs.length === 1 ? '' : 's'}</p>
         <p className={clsx('text-xs font-semibold', p.is_active ? 'text-leaf' : 'text-ink-mute')}>{p.is_active ? 'Live' : 'Hidden'}</p>
       </div>
+      <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-sm font-semibold text-ink-soft transition group-hover:border-indigo group-hover:bg-indigo group-hover:text-paper">
+        <Pencil className="size-3.5" /> Edit
+      </span>
     </button>
   );
 }

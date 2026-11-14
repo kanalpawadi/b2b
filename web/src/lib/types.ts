@@ -169,6 +169,8 @@ export interface Announcement {
   product_id: string | null;
   created_by: string | null;
   created_at: string;
+  /** When retailers first see it; later than created_at for a scheduled update. */
+  publish_at: string;
 }
 
 export interface DashboardStats {

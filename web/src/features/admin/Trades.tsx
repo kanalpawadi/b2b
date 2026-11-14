@@ -11,7 +11,6 @@ import { TagInput } from '../../components/TagInput';
 import { listChild, listParent, Page } from '../../components/motion';
 import type { Trade } from '../../lib/types';
 
-const SIZE_HINTS = ['S', 'M', 'L', 'XL', 'XXL', '80', '85', '90', '95', '100', 'Free Size'];
 
 async function attempt(fn: () => Promise<unknown>, ok?: string) {
   try {
@@ -82,7 +81,7 @@ function AddCategory() {
           <Input id="cname" value={name} maxLength={80} placeholder="e.g. Vests" invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} />
         </Field>
         <Field label="Sizes (required)" htmlFor="csizes" error={errors.sizes} hint="Type each size and press Enter. Kept smallest first.">
-          <TagInput id="csizes" values={sizes} maxLength={20} invalid={!!errors.sizes} suggestions={SIZE_HINTS} placeholder="Type a size and press Enter"
+          <TagInput id="csizes" values={sizes} maxLength={20} invalid={!!errors.sizes} placeholder="Type a size and press Enter"
             onChange={(v) => { setSizes(sortSizes(v)); setErrors((x) => ({ ...x, sizes: undefined })); }} />
         </Field>
         <Button type="submit" className="w-full" loading={create.isPending} icon={<Plus className="size-4" />}>Add category</Button>

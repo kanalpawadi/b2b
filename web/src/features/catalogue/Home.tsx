@@ -135,7 +135,7 @@ const kindIcon = {
 function Updates() {
   const list = useAnnouncements(6);
   const { seen, markSeen } = useLastSeen();
-  const newest = list.data?.[0]?.created_at;
+  const newest = list.data?.[0]?.publish_at;
 
   useEffect(() => {
     if (newest) {
@@ -155,7 +155,7 @@ function Updates() {
       </div>
       <motion.ul variants={listParent} initial="hidden" animate="show" className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6">
         {list.data.map((a) => {
-          const fresh = !seen || a.created_at > seen;
+          const fresh = !seen || a.publish_at > seen;
           const to = announcementLink(a);
           const body = (
             <>
@@ -167,7 +167,7 @@ function Updates() {
               </div>
               <p className="mt-3 line-clamp-2 font-semibold leading-snug">{a.title}</p>
               {a.body && <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{a.body}</p>}
-              <p className="mt-auto pt-3 text-xs text-ink-mute" title={relative(a.created_at)}>{dateTime(a.created_at)}</p>
+              <p className="mt-auto pt-3 text-xs text-ink-mute" title={relative(a.publish_at)}>{dateTime(a.publish_at)}</p>
             </>
           );
           const cls = 'flex h-full w-[260px] flex-col rounded-2xl border border-line bg-card p-4 transition';

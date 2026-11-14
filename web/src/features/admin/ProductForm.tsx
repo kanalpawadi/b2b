@@ -18,7 +18,6 @@ import type { ProductWithRefs } from '../../lib/types';
 
 const NEW_TRADE = '__new__';
 const MAX_IMAGES = 8;
-const SIZE_HINTS = ['S', 'M', 'L', 'XL', 'XXL', '80', '85', '90', '95', '100', 'Free Size'];
 
 type Errors = Partial<Record<'name' | 'trade' | 'catSizes' | 'sizes' | 'images' | 'pack_of' | 'mrp', string>>;
 
@@ -77,15 +76,11 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
   const hasSaved = !isNew && !!trade && trade.sizes.length > 0;
   const askSizes = isNew || (!!trade && !hasSaved);
 
-  /** Every size this category comes in, smallest first. */
-  const options = useMemo(() => {
-    const base = hasSaved ? trade!.sizes : askSizes ? typedSizes : [];
-    // An older product may still use a size since removed from the category.
-    const extra = product && product.trade_id === f.tradeId
-      ? product.sizes.filter((s) => !base.some((b) => b.toLowerCase() === s.toLowerCase()))
-      : [];
-    return sortSizes([...base, ...extra]);
-  }, [hasSaved, askSizes, trade, typedSizes, product, f.tradeId]);
+  /** Only the sizes of the chosen category, smallest first. */
+  const options = useMemo(
+    () => sortSizes(hasSaved ? trade!.sizes : askSizes ? typedSizes : []),
+    [hasSaved, askSizes, trade, typedSizes],
+  );
 
   // No categories yet: start on "new category".
   useEffect(() => {
@@ -249,7 +244,7 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
               <motion.div key="catsizes" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
                 <Field label={isNew ? 'Sizes (required)' : `Sizes in ${trade?.name ?? 'this category'}`} htmlFor="pcatsizes" error={errors.catSizes}
                   hint="Type each size and press Enter: S, XL, 85, 90 cm, Free Size… They’re kept smallest first, saved with the category, and can be changed later under Categories.">
-                  <TagInput id="pcatsizes" values={typedSizes} maxLength={20} invalid={!!errors.catSizes} placeholder="Type a size and press Enter" suggestions={SIZE_HINTS} onChange={onTypedSizes} />
+                  <TagInput id="pcatsizes" values={typedSizes} maxLength={20} invalid={!!errors.catSizes} placeholder="Type a size and press Enter" onChange={onTypedSizes} />
                 </Field>
               </motion.div>
             )}

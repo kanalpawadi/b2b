@@ -1,19 +1,19 @@
-import { useCallback, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { ArrowUpRight, Eye, Megaphone, Send, Trash2, UserPlus } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Eye, Megaphone, Send, Trash2, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useAnnouncements, useBreakdown, useDashboard, useDeleteAnnouncement, useDirectory, useNotifications, useOrders, useOrdersSince, usePostAnnouncement,
 } from '../../lib/queries';
 import { dateTime, istStart, num, relative, timeOnly } from '../../lib/format';
 import { friendlyError } from '../../lib/supabase';
-import { Button, Card, Input, OrderPill, PageHeader, Sheet, Skeleton, TextArea } from '../../components/ui';
+import { Button, Card, Confirm, Input, OrderPill, PageHeader, Sheet, Skeleton, TextArea } from '../../components/ui';
 import { AlertIcon, alertLink } from '../notifications/Alerts';
 import { ease, listChild, listParent, Page, Ticker } from '../../components/motion';
 import { useMe } from '../auth/AuthProvider';
-import type { BreakdownRow, DashboardStats } from '../../lib/types';
+import type { Announcement, BreakdownRow, DashboardStats } from '../../lib/types';
 
 function Stat({ label, value, format, tone, to, onOpen }: {
   label: string; value: number; format: (n: number) => string; tone?: 'dark' | 'accent'; to?: string; onOpen?: () => void;
@@ -400,50 +400,128 @@ function RecentAlerts() {
   );
 }
 
-/** What retailers see on their home page, plus a way to post an update. */
+/** datetime-local value for a Date, in the admin's own time zone. */
+function localInput(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** What retailers see on their home page: post now or schedule, and delete any update. */
 function RetailerUpdates() {
-  const list = useAnnouncements(5);
+  const list = useAnnouncements(30);
   const post = usePostAnnouncement();
   const del = useDeleteAnnouncement();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [scheduling, setScheduling] = useState(false);
+  const [when, setWhen] = useState('');
+  const [removing, setRemoving] = useState<Announcement | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [now, setNow] = useState(() => new Date().toISOString());
+
+  // Re-check regularly so a scheduled update moves to the live list on time.
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date().toISOString()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  const scheduled = (list.data ?? []).filter((a) => a.publish_at > now).sort((a, b) => a.publish_at.localeCompare(b.publish_at));
+  const live = (list.data ?? []).filter((a) => a.publish_at <= now);
+  const liveShown = showAll ? live : live.slice(0, 5);
+
+  const openSchedule = () => {
+    setScheduling(true);
+    if (!when) {
+      const d = new Date(Date.now() + 60 * 60_000);
+      d.setMinutes(0, 0, 0);
+      setWhen(localInput(d));
+    }
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return toast.error('Give the update a headline');
-    post.mutate({ title, body }, {
-      onSuccess: () => { setTitle(''); setBody(''); toast.success('Posted to every retailer’s home page'); },
+    let publishAt: string | null = null;
+    if (scheduling) {
+      const d = new Date(when);
+      if (!when || Number.isNaN(d.getTime())) return toast.error('Pick a date and time to publish');
+      if (d.getTime() <= Date.now()) return toast.error('Pick a time in the future, or post it now');
+      publishAt = d.toISOString();
+    }
+    post.mutate({ title, body, publishAt }, {
+      onSuccess: () => {
+        setTitle(''); setBody(''); setScheduling(false); setWhen('');
+        toast.success(publishAt ? `Scheduled for ${dateTime(publishAt)}` : 'Posted to every retailer’s home page');
+      },
       onError: (err) => toast.error(friendlyError(err)),
     });
   };
+
+  const row = (a: Announcement, isScheduled: boolean) => (
+    <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="flex items-start gap-3 py-3">
+      {isScheduled ? <CalendarClock className="mt-0.5 size-4 shrink-0 text-marigold" /> : <Megaphone className="mt-0.5 size-4 shrink-0 text-ink-mute" />}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{a.title}</span>
+        <span className="block text-xs text-ink-mute">
+          {isScheduled ? <>Goes live {dateTime(a.publish_at)}</> : <>{a.kind === 'announcement' ? 'Posted' : 'Automatic'} · {dateTime(a.publish_at)}</>}
+        </span>
+      </span>
+      <button onClick={() => setRemoving(a)} aria-label={`Delete update: ${a.title}`} title="Delete update"
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-mute transition hover:bg-madder-100 hover:text-madder">
+        <Trash2 className="size-4" />
+      </button>
+    </motion.li>
+  );
 
   return (
     <Card className="p-5 sm:p-6">
       <p className="label-caps">Retailer home page</p>
       <p className="mt-1 font-display text-2xl font-medium">Updates</p>
       <form onSubmit={submit} className="mt-4 space-y-2">
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Headline, e.g. Diwali dispatch schedule" className="h-11" />
-        <TextArea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} placeholder="Details (optional)" className="min-h-16" />
-        <div className="flex justify-end"><Button type="submit" size="sm" loading={post.isPending} icon={<Send className="size-4" />}>Post update</Button></div>
-      </form>
-      <ul className="mt-4 divide-y divide-line border-t border-line">
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Headline, e.g. Diwali dispatch schedule" aria-label="Headline" className="h-11" />
+        <TextArea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} placeholder="Details (optional)" aria-label="Details" className="min-h-16" />
         <AnimatePresence initial={false}>
-          {list.data?.map((a) => (
-            <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="group flex items-start gap-3 py-3">
-              <Megaphone className="mt-0.5 size-4 shrink-0 text-ink-mute" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">{a.title}</span>
-                <span className="block text-xs text-ink-mute">{a.kind === 'announcement' ? 'Posted' : 'Automatic'} · {dateTime(a.created_at)}</span>
-              </span>
-              <button onClick={() => del.mutate(a.id, { onError: (e) => toast.error(friendlyError(e)) })} aria-label="Remove update" title="Remove from retailers’ home page"
-                className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-mute opacity-0 transition group-hover:opacity-100 hover:bg-madder-100 hover:text-madder focus:opacity-100">
-                <Trash2 className="size-4" />
-              </button>
-            </motion.li>
-          ))}
+          {scheduling && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+              <label htmlFor="upd-when" className="mb-1 block text-[13px] font-semibold text-ink-soft">Publish on</label>
+              <div className="flex items-center gap-2">
+                <Input id="upd-when" type="datetime-local" value={when} min={localInput(new Date())} onChange={(e) => setWhen(e.target.value)} className="h-11" />
+                <button type="button" onClick={() => setScheduling(false)} aria-label="Post now instead" title="Post now instead" className="grid size-10 shrink-0 place-items-center rounded-lg text-ink-mute hover:bg-paper-2"><X className="size-4" /></button>
+              </div>
+            </motion.div>
+          )}
         </AnimatePresence>
-        {list.data?.length === 0 && <li className="py-3 text-sm text-ink-mute">Nothing posted yet.</li>}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!scheduling && <Button type="button" variant="ghost" size="sm" icon={<CalendarClock className="size-4" />} onClick={openSchedule}>Schedule</Button>}
+          <Button type="submit" size="sm" loading={post.isPending} icon={scheduling ? <CalendarClock className="size-4" /> : <Send className="size-4" />}>
+            {scheduling ? 'Schedule update' : 'Post now'}
+          </Button>
+        </div>
+      </form>
+
+      {scheduled.length > 0 && (
+        <div className="mt-4 rounded-2xl border border-marigold/50 bg-marigold-100/40 px-3">
+          <p className="label-caps pt-3">Scheduled · {scheduled.length}</p>
+          <ul className="divide-y divide-line"><AnimatePresence initial={false}>{scheduled.map((a) => row(a, true))}</AnimatePresence></ul>
+        </div>
+      )}
+
+      <ul className="mt-4 divide-y divide-line border-t border-line">
+        <AnimatePresence initial={false}>{liveShown.map((a) => row(a, false))}</AnimatePresence>
+        {list.data && live.length === 0 && <li className="py-3 text-sm text-ink-mute">Nothing live yet.</li>}
       </ul>
+      {live.length > 5 && (
+        <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-1 text-xs font-semibold text-indigo hover:underline">
+          {showAll ? 'Show fewer' : `Show all ${live.length}`}
+        </button>
+      )}
+
+      <Confirm open={!!removing} onClose={() => setRemoving(null)} loading={del.isPending} title="Delete this update?" confirmLabel="Delete update"
+        body={removing ? <>“{removing.title}” will be removed from every retailer’s home page{removing.publish_at > now ? ' and won’t be published' : ''}.</> : null}
+        onConfirm={() => removing && del.mutate(removing.id, {
+          onSuccess: () => { toast.success('Update deleted'); setRemoving(null); },
+          onError: (e) => toast.error(friendlyError(e)),
+        })} />
     </Card>
   );
 }

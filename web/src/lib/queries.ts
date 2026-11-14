@@ -219,15 +219,19 @@ export function useAnnouncements(limit = 20) {
   return useQuery({
     queryKey: ['announcements', limit],
     queryFn: () =>
-      unwrap<Announcement[]>(supabase.from('announcements').select('*').order('created_at', { ascending: false }).limit(limit)),
+      unwrap<Announcement[]>(supabase.from('announcements').select('*').order('publish_at', { ascending: false }).limit(limit)),
+    // Scheduled updates go live without any database change, so check now and then.
+    refetchInterval: 60_000,
   });
 }
 
 export function usePostAnnouncement() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (a: { title: string; body: string }) =>
-      unwrap(supabase.from('announcements').insert({ title: a.title.trim(), body: a.body.trim() || null })),
+    mutationFn: (a: { title: string; body: string; publishAt?: string | null }) =>
+      unwrap(supabase.from('announcements').insert({
+        title: a.title.trim(), body: a.body.trim() || null, ...(a.publishAt ? { publish_at: a.publishAt } : {}),
+      })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['announcements'] }),
   });
 }
