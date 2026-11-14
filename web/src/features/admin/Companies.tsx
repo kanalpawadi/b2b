@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { Building2, Eye, EyeOff, ImagePlus, Pencil, Plus, RefreshCw, Search, Trash2, UploadCloud, X } from 'lucide-react';
+import { Building2, Eye, Tags, EyeOff, ImagePlus, Pencil, Plus, RefreshCw, Search, Trash2, UploadCloud, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useCompanies, useCompany, useCompanyTrades, useCreateCompany, useDeleteCompany, useProducts, useUpdateCompany,
@@ -39,7 +39,10 @@ export function CompanyList() {
   return (
     <Page>
       <PageHeader eyebrow="Catalogue" title={<>Your <em className="text-indigo">companies</em></>}>
-        <Link to="/admin/companies/new"><Button icon={<Plus className="size-4" />}>Add company</Button></Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/admin/trades"><Button variant="outline" icon={<Tags className="size-4" />}>Categories</Button></Link>
+          <Link to="/admin/companies/new"><Button icon={<Plus className="size-4" />}>Add company</Button></Link>
+        </div>
       </PageHeader>
 
       {companies.isPending ? (
@@ -322,7 +325,7 @@ export function CompanyDetail() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-card px-4 sm:max-w-sm">
           <Search className="size-4 text-ink-mute" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products or trades" className="w-full bg-transparent text-sm focus:outline-none" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products or categories" className="w-full bg-transparent text-sm focus:outline-none" />
           {search && <button onClick={() => setSearch('')} aria-label="Clear search"><X className="size-4 text-ink-mute" /></button>}
         </label>
         <Link to={`/admin/companies/${c.id}/products/new`}><Button icon={<Plus className="size-4" />}>Add product</Button></Link>

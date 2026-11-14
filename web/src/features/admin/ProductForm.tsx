@@ -7,7 +7,8 @@ import { toast } from 'sonner';
 import { useCompany, useDeleteProduct, useProduct, useSaveProduct, useTrades } from '../../lib/queries';
 import { friendlyError, isWebUrl } from '../../lib/supabase';
 import { removeProductImages, uploadProductImage } from '../../lib/images';
-import { Button, Card, Confirm, Empty, Field, Input, PageHeader, Select, Skeleton, Spinner, TextArea, Toggle } from '../../components/ui';
+import { sortSizes } from '../../lib/sizes';
+import { Button, Card, Confirm, Empty, Field, Input, PageHeader, Select, Skeleton, Spinner, Toggle } from '../../components/ui';
 import { Page } from '../../components/motion';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { CompanyLogo } from '../../components/CompanyLogo';
@@ -21,6 +22,7 @@ const SIZE_HINTS = ['S', 'M', 'L', 'XL', 'XXL', '80', '85', '90', '95', '100', '
 
 type Errors = Partial<Record<'name' | 'trade' | 'catSizes' | 'sizes' | 'images' | 'pack_of' | 'mrp', string>>;
 
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
 
 export function ProductFormPage() {
   const { companyId, productId } = useParams();
@@ -56,7 +58,6 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
     newTrade: '',
     packOf: product?.pack_of ? String(product.pack_of) : '',
     mrp: product?.mrp != null ? String(product.mrp) : '',
-    description: product?.description ?? '',
     isActive: product?.is_active ?? true,
   });
   const [colours, setColours] = useState<string[]>(product?.colours ?? []);
@@ -76,17 +77,17 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
   const hasSaved = !isNew && !!trade && trade.sizes.length > 0;
   const askSizes = isNew || (!!trade && !hasSaved);
 
-  /** Every size this category comes in, in its saved order. */
+  /** Every size this category comes in, smallest first. */
   const options = useMemo(() => {
     const base = hasSaved ? trade!.sizes : askSizes ? typedSizes : [];
-    // An older product may use a size the category list doesn't have yet.
+    // An older product may still use a size since removed from the category.
     const extra = product && product.trade_id === f.tradeId
       ? product.sizes.filter((s) => !base.some((b) => b.toLowerCase() === s.toLowerCase()))
       : [];
-    return [...base, ...extra];
+    return sortSizes([...base, ...extra]);
   }, [hasSaved, askSizes, trade, typedSizes, product, f.tradeId]);
 
-  // A brand-new company has no categories yet: start on "new category".
+  // No categories yet: start on "new category".
   useEffect(() => {
     if (!product && trades.data && !trades.data.length) setF((v) => ({ ...v, tradeId: NEW_TRADE }));
   }, [trades.data, product]);
@@ -106,9 +107,10 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
   };
 
   const onTypedSizes = (next: string[]) => {
-    const added = next.filter((s) => !typedSizes.includes(s));
-    setSizes((cur) => [...cur.filter((s) => next.includes(s) || !typedSizes.includes(s)), ...added]);
-    setTypedSizes(next);
+    const sorted = sortSizes(next);
+    const added = sorted.filter((s) => !typedSizes.includes(s));
+    setSizes((cur) => [...cur.filter((s) => sorted.includes(s) || !typedSizes.includes(s)), ...added]);
+    setTypedSizes(sorted);
     setErrors((e) => ({ ...e, catSizes: undefined, sizes: undefined }));
   };
 
@@ -132,6 +134,7 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
     if (!files?.length) return;
     const list = [...files].slice(0, MAX_IMAGES - images.length);
     setUploading((n) => n + list.length);
+    setErrors((v) => ({ ...v, images: undefined }));
     for (const file of list) {
       try {
         const path = await uploadProductImage(storageKey, file);
@@ -147,17 +150,19 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
 
   const chosen = options.filter((s) => sizes.includes(s));
   const mrp = Number(f.mrp);
+  const mrpOk = /^\d+(\.\d{1,2})?$/.test(f.mrp.trim()) && mrp > 0 && mrp < 10_000_000;
 
   const validate = (): Errors => {
     const e: Errors = {};
-    if (!f.name.trim()) e.name = 'Enter the product name.';
     if (!f.tradeId) e.trade = 'Choose a category.';
     else if (isNew && !f.newTrade.trim()) e.trade = 'Type the new category’s name.';
     if (askSizes && !typedSizes.length) e.catSizes = 'Add the sizes this category comes in.';
     else if (f.tradeId && !chosen.length) e.sizes = 'Choose at least one size.';
-    if (!/^\d+(\.\d{1,2})?$/.test(f.mrp.trim()) || !(mrp > 0) || mrp >= 10_000_000) e.mrp = 'Enter the MRP in rupees, e.g. 249.';
+    if (!f.name.trim()) e.name = 'Enter the product name.';
+    if (!mrpOk) e.mrp = 'Enter the MRP in rupees, e.g. 249.';
     if (!/^\d+$/.test(f.packOf.trim()) || Number(f.packOf) < 1 || Number(f.packOf) > 999) e.pack_of = 'Enter a whole number of pieces, 1 to 999.';
     if (urlDraft.trim()) e.images = 'Press Add to include the image address you typed, or clear it.';
+    else if (!images.length) e.images = 'Add a photo of the product — upload one or paste its web address.';
     return e;
   };
 
@@ -176,7 +181,7 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
         trade_sizes: askSizes ? typedSizes : [],
         name: f.name.trim(),
         mrp,
-        description: f.description.trim(),
+        description: product?.description ?? '', // no longer edited here; keep whatever an older product had
         colours, sizes: chosen, image_paths: images,
         pack_of: Number(f.packOf),
         is_active: f.isActive,
@@ -203,7 +208,6 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
 
   const legacyPacks = product?.packs.some((k) => k.composition.length > 1);
   const canAddImage = images.length + uploading < MAX_IMAGES;
-  const actions = <Actions product={product} saving={save.isPending} uploading={uploading > 0} onDelete={() => setConfirmDelete(true)} onCancel={cancel} />;
 
   return (
     <Page>
@@ -220,8 +224,8 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
         </Card>
       )}
 
-      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
-        {/* Left: where it sits and how it's sold. */}
+      <form onSubmit={submit} noValidate className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        {/* Left: everything the admin fills in, top to bottom. */}
         <Card className="space-y-6 p-5 sm:p-6">
           <Field label="Category" htmlFor="ptrade" error={errors.trade} hint={`The section retailers find it under in ${companyName}.`}>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -243,15 +247,27 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
           <AnimatePresence initial={false}>
             {askSizes && (
               <motion.div key="catsizes" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                <Field label={isNew ? 'Size (required)' : `Sizes in ${trade?.name ?? 'this category'}`} htmlFor="pcatsizes" error={errors.catSizes}
-                  hint={isNew
-                    ? 'Type each size and press Enter: S, XL, 85, 90 cm, Free Size… Saved with the category for every product added to it later.'
-                    : 'This category has no sizes saved yet. Add them once and they’re kept for every product in it.'}>
+                <Field label={isNew ? 'Sizes (required)' : `Sizes in ${trade?.name ?? 'this category'}`} htmlFor="pcatsizes" error={errors.catSizes}
+                  hint="Type each size and press Enter: S, XL, 85, 90 cm, Free Size… They’re kept smallest first, saved with the category, and can be changed later under Categories.">
                   <TagInput id="pcatsizes" values={typedSizes} maxLength={20} invalid={!!errors.catSizes} placeholder="Type a size and press Enter" suggestions={SIZE_HINTS} onChange={onTypedSizes} />
                 </Field>
               </motion.div>
             )}
           </AnimatePresence>
+
+          <Field label="Product name" htmlFor="pname" error={errors.name}>
+            <Input id="pname" value={f.name} maxLength={120} invalid={!!errors.name} placeholder="e.g. Men’s Cotton Rib Vest" onChange={(e) => set({ name: e.target.value }, 'name')} />
+          </Field>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="MRP" htmlFor="pmrp" error={errors.mrp} hint="Price printed on the piece.">
+              <Input id="pmrp" prefix="₹" inputMode="decimal" value={f.mrp} invalid={!!errors.mrp} placeholder="e.g. 249"
+                onChange={(e) => set({ mrp: e.target.value.replace(/[^\d.]/g, '') }, 'mrp')} />
+            </Field>
+            <Field label="Pack of (pieces)" htmlFor="ppack" error={errors.pack_of}>
+              <Input id="ppack" inputMode="numeric" value={f.packOf} invalid={!!errors.pack_of} placeholder="e.g. 6" onChange={(e) => set({ packOf: e.target.value.replace(/\D/g, '') }, 'pack_of')} />
+            </Field>
+          </div>
 
           <Field label="Sizes for this product" error={errors.sizes}
             hint={!f.tradeId ? 'Choose a category to see its sizes.' : options.length ? 'Tap to include or leave out. Each size is ordered in its own pack.' : 'Sizes you add above appear here.'}>
@@ -271,87 +287,71 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
             )}
           </Field>
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Pack of (pieces)" htmlFor="ppack" error={errors.pack_of}>
-              <Input id="ppack" inputMode="numeric" value={f.packOf} invalid={!!errors.pack_of} placeholder="e.g. 6" onChange={(e) => set({ packOf: e.target.value.replace(/\D/g, '') }, 'pack_of')} />
-            </Field>
-          </div>
-
           <Field label="Colours" htmlFor="pcolours" hint="Optional. Type each colour and press Enter.">
             <TagInput id="pcolours" values={colours} onChange={setColours} placeholder="e.g. White, Black, Skin, Navy" />
           </Field>
 
-          {product && <Toggle checked={f.isActive} onChange={(v) => set({ isActive: v })} label={f.isActive ? 'Live — retailers can order it' : 'Hidden from retailers'} />}
-
-          <div className="hidden flex-wrap items-center gap-2 border-t border-line pt-5 lg:flex">{actions}</div>
-        </Card>
-
-        {/* Right: the product itself — photo, then name, MRP and description. */}
-        <Card className="space-y-5 p-5 sm:p-6 lg:sticky lg:top-24 lg:self-start">
-          <div>
-            <button type="button" onClick={() => canAddImage && fileRef.current?.click()}
-              className="relative block w-full overflow-hidden rounded-2xl" aria-label={images.length ? 'Add another photo' : 'Upload a photo'}>
-              <ProductImage path={images[0]} name={f.name || 'Product'} className="aspect-[4/5] w-full" />
-              {!images.length && (
-                <span className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-xl bg-card/95 py-2.5 text-sm font-semibold text-ink">
-                  {uploading ? <Spinner className="size-4" /> : <ImagePlus className="size-4" />} Upload a photo
-                </span>
-              )}
-              {images.length > 0 && (
-                <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-card/95 px-2.5 py-1 text-[11px] font-bold">
-                  <Star className="size-3 fill-marigold text-marigold" />Cover
-                </span>
-              )}
-            </button>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
-
-            {images.length > 0 && (
-              <Reorder.Group axis="x" values={images} onReorder={setImages} className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-                {images.map((path) => (
-                  <Reorder.Item key={path} value={path} className="relative shrink-0 cursor-grab active:cursor-grabbing" title={isWebUrl(path) ? path : 'Uploaded photo'}>
-                    <ProductImage path={path} name={f.name || 'Photo'} className="h-20 w-16" rounded="rounded-lg" />
-                    <button type="button" onClick={() => setImages(images.filter((x) => x !== path))} aria-label="Remove image" className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-ink/70 text-white">
-                      <X className="size-3" />
-                    </button>
-                  </Reorder.Item>
-                ))}
-                {canAddImage && (
-                  <button type="button" onClick={() => fileRef.current?.click()} aria-label="Upload another photo"
-                    className="grid h-20 w-16 shrink-0 place-items-center rounded-lg border border-dashed border-line-strong text-ink-mute hover:border-indigo hover:text-indigo">
-                    {uploading ? <Spinner className="size-4" /> : <Plus className="size-4" />}
-                  </button>
-                )}
-              </Reorder.Group>
-            )}
-
-            <div className="mt-3 flex gap-2">
+          <div className="space-y-1.5">
+            <label htmlFor="purl" className="block text-[13px] font-semibold text-ink-soft">Image (required)</label>
+            <div className="flex gap-2">
               <div className="min-w-0 flex-1">
-                <Input id="purl" type="url" value={urlDraft} invalid={!!errors.images} placeholder="…or paste an image address" aria-label="Image URL" className="h-10"
+                <Input id="purl" type="url" value={urlDraft} invalid={!!errors.images} placeholder="https://…/photo.jpg"
                   onChange={(e) => { setUrlDraft(e.target.value); setErrors((v) => ({ ...v, images: undefined })); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addUrl(); } }} />
               </div>
-              <Button type="button" variant="outline" size="sm" icon={<Link2 className="size-4" />} onClick={addUrl} disabled={!urlDraft.trim()}>Add</Button>
+              <Button type="button" variant="outline" icon={<Link2 className="size-4" />} onClick={addUrl} disabled={!urlDraft.trim()}>Add</Button>
+              <Button type="button" variant="ghost" icon={uploading ? <Spinner className="size-4" /> : <ImagePlus className="size-4" />} onClick={() => fileRef.current?.click()} disabled={!canAddImage}>
+                <span className="hidden sm:inline">Upload</span>
+              </Button>
             </div>
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }} />
             {errors.images
-              ? <p className="mt-1.5 text-[13px] font-medium text-madder">{errors.images}</p>
-              : <p className="mt-1.5 text-[12.5px] text-ink-mute">Optional. Up to {MAX_IMAGES}; drag to reorder — the first is the cover.</p>}
+              ? <p className="text-[13px] font-medium text-madder">{errors.images}</p>
+              : <p className="text-[12.5px] text-ink-mute">Paste an image address or upload a photo. Up to {MAX_IMAGES}; drag to reorder — the first is the cover.</p>}
+            {images.length > 0 && (
+              <Reorder.Group axis="x" values={images} onReorder={setImages} className="no-scrollbar flex gap-3 overflow-x-auto pt-2 pb-1">
+                {images.map((path, i) => (
+                  <Reorder.Item key={path} value={path} className="relative shrink-0 cursor-grab active:cursor-grabbing" title={isWebUrl(path) ? path : 'Uploaded photo'}>
+                    <ProductImage path={path} name={f.name || 'Photo'} className="h-28 w-24" rounded="rounded-xl" />
+                    {i === 0 && <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-[10px] font-bold"><Star className="size-3 fill-marigold text-marigold" />Cover</span>}
+                    <button type="button" onClick={() => setImages(images.filter((x) => x !== path))} aria-label="Remove image" className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-ink/70 text-white">
+                      <X className="size-3.5" />
+                    </button>
+                  </Reorder.Item>
+                ))}
+              </Reorder.Group>
+            )}
           </div>
 
-          <Field label="Product name" htmlFor="pname" error={errors.name}>
-            <Input id="pname" value={f.name} maxLength={120} invalid={!!errors.name} placeholder="e.g. Men’s Cotton Rib Vest" onChange={(e) => set({ name: e.target.value }, 'name')} />
-          </Field>
+          {product && <Toggle checked={f.isActive} onChange={(v) => set({ isActive: v })} label={f.isActive ? 'Live — retailers can order it' : 'Hidden from retailers'} />}
 
-          <Field label="MRP" htmlFor="pmrp" error={errors.mrp} hint="Price printed on the piece, in rupees.">
-            <Input id="pmrp" prefix="₹" inputMode="decimal" value={f.mrp} invalid={!!errors.mrp} placeholder="e.g. 249"
-              onChange={(e) => set({ mrp: e.target.value.replace(/[^\d.]/g, '') }, 'mrp')} />
-          </Field>
-
-          <Field label="Description" htmlFor="pdesc" hint="Optional. Fabric, fit, anything retailers should know.">
-            <TextArea id="pdesc" value={f.description} maxLength={2000} placeholder="e.g. 100% combed cotton, ribbed, tagless neck" onChange={(e) => set({ description: e.target.value })} />
-          </Field>
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-5">
+            {product && <Button type="button" variant="ghost" className="text-madder" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>Delete</Button>}
+            <div className="flex-1" />
+            <Button type="button" variant="ghost" onClick={cancel}>Cancel</Button>
+            <Button type="submit" loading={save.isPending} disabled={uploading > 0} icon={!product ? <Plus className="size-4" /> : undefined}>{product ? 'Save changes' : 'Add product'}</Button>
+          </div>
         </Card>
 
-        <div className="flex flex-wrap items-center gap-2 lg:hidden">{actions}</div>
+        {/* Right: a preview only — photo, then name and MRP. Nothing to fill in here. */}
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <p className="label-caps mb-3">Preview</p>
+          <Card className="p-4">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={images[0] ?? 'none'} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                {images[0] ? (
+                  <ProductImage path={images[0]} name={f.name || 'Product'} className="aspect-[4/5] w-full" />
+                ) : (
+                  <div className="grid aspect-[4/5] w-full place-items-center rounded-2xl border border-dashed border-line-strong bg-paper-2 text-center text-sm text-ink-mute">
+                    <span><ImagePlus className="mx-auto mb-2 size-6" />The product photo shows here</span>
+                  </div>
+                )}
+              </motion.div>
+            </AnimatePresence>
+            <p className={clsx('mt-3 font-display text-lg leading-snug font-medium', !f.name.trim() && 'text-ink-mute')}>{f.name.trim() || 'Product name'}</p>
+            <p className={clsx('tabular mt-0.5 text-sm font-semibold', mrpOk ? 'text-ink' : 'text-ink-mute')}>MRP {mrpOk ? rupees.format(mrp) : '—'}</p>
+          </Card>
+        </aside>
       </form>
 
       <Confirm open={confirmDelete} onClose={() => setConfirmDelete(false)} loading={del.isPending} title="Delete this product?" confirmLabel="Delete product"
@@ -361,18 +361,5 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
           onError: (e) => toast.error(friendlyError(e)),
         })} />
     </Page>
-  );
-}
-
-function Actions({ product, saving, uploading, onDelete, onCancel }: {
-  product: ProductWithRefs | null; saving: boolean; uploading: boolean; onDelete: () => void; onCancel: () => void;
-}) {
-  return (
-    <>
-      {product && <Button type="button" variant="ghost" className="text-madder" icon={<Trash2 className="size-4" />} onClick={onDelete}>Delete</Button>}
-      <div className="flex-1" />
-      <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
-      <Button type="submit" loading={saving} disabled={uploading} icon={!product ? <Plus className="size-4" /> : undefined}>{product ? 'Save changes' : 'Add product'}</Button>
-    </>
   );
 }

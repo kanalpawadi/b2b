@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { ArrowUpRight, Eye, Megaphone, Send, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  useAnnouncements, useBreakdown, useDashboard, useDeleteAnnouncement, useNotifications, useOrders, useOrdersSince, usePostAnnouncement,
+  useAnnouncements, useBreakdown, useDashboard, useDeleteAnnouncement, useDirectory, useNotifications, useOrders, useOrdersSince, usePostAnnouncement,
 } from '../../lib/queries';
 import { dateTime, istStart, num, relative, timeOnly } from '../../lib/format';
 import { friendlyError } from '../../lib/supabase';
@@ -25,13 +25,20 @@ function Stat({ label, value, format, tone, to, onOpen }: {
       tone === 'dark' ? 'weave grain border-indigo text-paper' : tone === 'accent' ? 'border-marigold bg-marigold text-indigo' : 'border-line bg-card',
     )}>
       <p className={clsx('relative text-[11px] font-semibold tracking-[0.14em] uppercase', tone === 'dark' ? 'text-paper/60' : tone === 'accent' ? 'text-indigo/70' : 'text-ink-mute')}>{label}</p>
-      <p className="relative mt-3 font-display text-[38px] leading-none font-medium"><Ticker value={value} format={format} /></p>
+      {onOpen ? (
+        // The figure stays hidden until the card is opened.
+        <p className="relative mt-3 flex items-center gap-2 font-display text-[22px] leading-[38px] font-medium">
+          <span className={clsx('grid size-9 place-items-center rounded-full transition-transform group-hover:scale-110', tone === 'dark' ? 'bg-paper/15' : 'bg-indigo-100 text-indigo')}><Eye className="size-4" /></span>
+          Tap to view
+        </p>
+      ) : (
+        <p className="relative mt-3 font-display text-[38px] leading-none font-medium"><Ticker value={value} format={format} /></p>
+      )}
       {to && <ArrowUpRight className="absolute top-4 right-4 size-4 opacity-50" />}
-      {onOpen && <span className={clsx('absolute top-4 right-4 inline-flex items-center gap-1 text-[11px] font-semibold opacity-60', tone === 'dark' && 'text-paper')}><Eye className="size-3.5" />Details</span>}
     </motion.div>
   );
   if (to) return <Link to={to}>{body}</Link>;
-  if (onOpen) return <button type="button" onClick={onOpen} className="block h-full w-full rounded-[var(--radius-card)] focus-visible:ring-4 focus-visible:ring-indigo/30 focus-visible:outline-none" aria-haspopup="dialog">{body}</button>;
+  if (onOpen) return <button type="button" onClick={onOpen} className="group block h-full w-full rounded-[var(--radius-card)] focus-visible:ring-4 focus-visible:ring-indigo/30 focus-visible:outline-none" aria-haspopup="dialog">{body}</button>;
   return body;
 }
 
@@ -185,6 +192,46 @@ function MonthPacksSheet({ open, onClose }: { open: boolean; onClose: () => void
   );
 }
 
+function RetailersSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const dir = useDirectory();
+  const rows = (dir.data ?? [])
+    .filter((u) => u.role === 'retailer' && u.status === 'active' && u.verified_at)
+    .sort((a, b) => (b.last_order_at ?? '').localeCompare(a.last_order_at ?? '') || (a.shop_name ?? a.full_name).localeCompare(b.shop_name ?? b.full_name));
+  return (
+    <Sheet open={open} onClose={onClose} wide title={<span>Active <em className="text-indigo">retailers</em></span>}>
+      {dir.isPending ? (
+        <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>
+      ) : !rows.length ? (
+        <p className="py-8 text-center text-sm text-ink-mute">No active retailers yet.</p>
+      ) : (
+        <>
+          <div className="mb-4 grid grid-cols-3 gap-2">
+            <Mini label="Retailers" value={rows.length} />
+            <Mini label="Have ordered" value={rows.filter((u) => u.order_count > 0).length} />
+            <Mini label="Orders" value={rows.reduce((s, u) => s + u.order_count, 0)} />
+          </div>
+          <motion.ul variants={listParent} initial="hidden" animate="show" className="divide-y divide-line rounded-2xl border border-line bg-card">
+            {rows.map((u) => (
+              <motion.li key={u.id} variants={listChild}>
+                <Link to={`/admin/users/${u.id}`} onClick={onClose} className="flex items-center gap-3 px-4 py-3 text-sm transition hover:bg-paper/60">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{u.shop_name ?? u.full_name}</span>
+                    <span className="block truncate text-xs text-ink-mute">{[u.shop_name ? u.full_name : null, u.city].filter(Boolean).join(' · ') || '—'}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-xs text-ink-mute">
+                    <span className="tabular block font-semibold text-ink">{u.order_count} {u.order_count === 1 ? 'order' : 'orders'}</span>
+                    {u.last_order_at ? `last ${relative(u.last_order_at)}` : 'no orders yet'}
+                  </span>
+                </Link>
+              </motion.li>
+            ))}
+          </motion.ul>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
 function Mini({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-xl bg-paper-2 px-3 py-2.5">
@@ -239,13 +286,14 @@ export function Dashboard() {
   const stats = useDashboard();
   const open = useOrders({ status: 'placed' });
   const s = stats.data;
-  const [sheet, setSheet] = useState<'today' | 'month' | null>(null);
+  const [sheet, setSheet] = useState<'today' | 'month' | 'retailers' | null>(null);
   const close = useCallback(() => setSheet(null), []);
 
   return (
     <Page>
       <TodayOrdersSheet open={sheet === 'today'} onClose={close} />
       <MonthPacksSheet open={sheet === 'month'} onClose={close} />
+      <RetailersSheet open={sheet === 'retailers'} onClose={close} />
       <PageHeader eyebrow={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} title={<>Namaste, <em className="text-indigo">{me.full_name.split(' ')[0]}</em></>} />
 
       {s && s.pending_admins > 0 && (
@@ -265,7 +313,7 @@ export function Dashboard() {
           <Stat label="Open orders" value={s.open_orders} format={num} tone="accent" to="/admin/orders" />
           <Stat label="Orders today" value={s.orders_today} format={num} onOpen={() => setSheet('today')} />
           <Stat label="Packs this month" value={s.month_packs} format={num} tone="dark" onOpen={() => setSheet('month')} />
-          <Stat label="Active retailers" value={s.retailers} format={num} to="/admin/users" />
+          <Stat label="Active retailers" value={s.retailers} format={num} onOpen={() => setSheet('retailers')} />
         </motion.div>
       )}
 

@@ -91,7 +91,8 @@ export function friendlyError(error: unknown): string {
   if (/duplicate key/i.test(message)) return 'That name is already in use.';
   if (/payload too large|exceeded the maximum allowed size/i.test(message)) return 'That image is too large. Try a smaller file.';
   if (/mime type .* is not supported|invalid mime/i.test(message)) return 'Choose a PNG or JPG image.';
-  if (/violates foreign key.*restrict|still referenced/i.test(message)) return 'This is still used by products, so it can’t be removed.';
+  if (/trades_sizes_count/i.test(message)) return 'A category needs at least one size.';
+  if (/violates foreign key.*(restrict|on table "products")|still referenced/i.test(message)) return 'This is still used by products, so it can’t be removed.';
   if (/database error saving new user/i.test(message)) return 'Some details look wrong. Please check them and try again.';
   return message;
 }

@@ -100,7 +100,11 @@ export function useTradeMutations() {
   };
   return {
     create: useMutation({
-      mutationFn: (name: string) => unwrap(supabase.from('trades').insert({ name: name.trim() })),
+      mutationFn: ({ name, sizes }: { name: string; sizes: string[] }) => unwrap(supabase.from('trades').insert({ name: name.trim(), sizes })),
+      onSuccess: done,
+    }),
+    setSizes: useMutation({
+      mutationFn: ({ id, sizes }: { id: string; sizes: string[] }) => unwrap(supabase.from('trades').update({ sizes }).eq('id', id)),
       onSuccess: done,
     }),
     rename: useMutation({

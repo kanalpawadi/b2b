@@ -1,92 +1,160 @@
 import { useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Pencil, Plus, Tags, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTradeMutations, useTrades } from '../../lib/queries';
 import { friendlyError } from '../../lib/supabase';
-import { Card, PageHeader, Skeleton } from '../../components/ui';
+import { sortSizes } from '../../lib/sizes';
+import { Button, Card, Confirm, Empty, Field, Input, PageHeader, Skeleton } from '../../components/ui';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
-import { Page } from '../../components/motion';
+import { TagInput } from '../../components/TagInput';
+import { listChild, listParent, Page } from '../../components/motion';
+import type { Trade } from '../../lib/types';
 
-interface Row { id: string; name: string }
+const SIZE_HINTS = ['S', 'M', 'L', 'XL', 'XXL', '80', '85', '90', '95', '100', 'Free Size'];
 
-function MasterList({ title, hint, rows, loading, onAdd, onRename, onRemove, upper }: {
-  title: string; hint: string; rows: Row[] | undefined; loading: boolean; upper?: boolean;
-  onAdd: (v: string) => Promise<unknown>; onRename: (id: string, v: string) => Promise<unknown>; onRemove: (id: string) => Promise<unknown>;
-}) {
-  const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState('');
+async function attempt(fn: () => Promise<unknown>, ok?: string) {
+  try {
+    await fn();
+    if (ok) toast.success(ok);
+    return true;
+  } catch (e) {
+    toast.error(friendlyError(e));
+    return false;
+  }
+}
 
-  const wrap = async (fn: () => Promise<unknown>, ok?: string) => {
-    try {
-      await fn();
-      if (ok) toast.success(ok);
-      return true;
-    } catch (e) {
-      toast.error(friendlyError(e));
-      return false;
+/** Categories (Vests, Briefs…) are shared by every company. Each keeps its sizes, smallest first. */
+export function Trades() {
+  const trades = useTrades();
+
+  return (
+    <Page>
+      <Breadcrumbs back="/admin/companies" items={[{ label: 'Companies', to: '/admin/companies' }, { label: 'Categories' }]} />
+      <PageHeader eyebrow="Set-up" title={<>Categories</>} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
+        <AddCategory />
+        <div>
+          {trades.isPending ? (
+            <div className="space-y-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28" />)}</div>
+          ) : !trades.data?.length ? (
+            <Empty icon={<Tags className="size-7" />} title="No categories yet" body="Add your first category with its sizes. You can also create one while adding a product." />
+          ) : (
+            <motion.ul variants={listParent} initial="hidden" animate="show" className="space-y-3">
+              <AnimatePresence initial={false}>
+                {trades.data.map((t) => (
+                  <motion.li key={t.id} variants={listChild} layout exit={{ opacity: 0, height: 0 }}>
+                    <CategoryCard t={t} />
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </motion.ul>
+          )}
+        </div>
+      </div>
+    </Page>
+  );
+}
+
+function AddCategory() {
+  const { create } = useTradeMutations();
+  const [name, setName] = useState('');
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [errors, setErrors] = useState<{ name?: string; sizes?: string }>({});
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const err = { name: name.trim() ? undefined : 'Enter the category name.', sizes: sizes.length ? undefined : 'Add at least one size.' };
+    setErrors(err);
+    if (err.name || err.sizes) return;
+    if (await attempt(() => create.mutateAsync({ name, sizes }), `${name.trim()} added`)) {
+      setName('');
+      setSizes([]);
     }
   };
 
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    const v = draft.trim();
-    if (!v) return;
-    if (await wrap(() => onAdd(v))) setDraft('');
-  };
-
   return (
-    <Card className="flex flex-col p-5">
-      <h2 className="text-2xl font-medium">{title}</h2>
-      <p className="mt-1 text-sm text-ink-mute">{hint}</p>
-      <form onSubmit={add} className="mt-4 flex gap-2">
-        <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Add ${title.toLowerCase().replace(/s$/, '')}`} maxLength={upper ? 12 : 80}
-          className={`h-11 min-w-0 flex-1 rounded-xl border border-line bg-paper px-3.5 text-[15px] focus:border-indigo focus:outline-none ${upper ? 'uppercase' : ''}`} />
-        <button type="submit" aria-label="Add" className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo text-paper transition hover:bg-indigo-700 disabled:opacity-40" disabled={!draft.trim()}>
-          <Plus className="size-5" />
-        </button>
+    <Card className="h-fit p-5 lg:sticky lg:top-24">
+      <h2 className="text-2xl font-medium">New category</h2>
+      <p className="mt-1 text-sm text-ink-mute">Products added to it choose from these sizes.</p>
+      <form onSubmit={submit} noValidate className="mt-4 space-y-4">
+        <Field label="Name" htmlFor="cname" error={errors.name}>
+          <Input id="cname" value={name} maxLength={80} placeholder="e.g. Vests" invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} />
+        </Field>
+        <Field label="Sizes (required)" htmlFor="csizes" error={errors.sizes} hint="Type each size and press Enter. Kept smallest first.">
+          <TagInput id="csizes" values={sizes} maxLength={20} invalid={!!errors.sizes} suggestions={SIZE_HINTS} placeholder="Type a size and press Enter"
+            onChange={(v) => { setSizes(sortSizes(v)); setErrors((x) => ({ ...x, sizes: undefined })); }} />
+        </Field>
+        <Button type="submit" className="w-full" loading={create.isPending} icon={<Plus className="size-4" />}>Add category</Button>
       </form>
-      <ul className="mt-4 flex-1 divide-y divide-line">
-        {loading && Array.from({ length: 3 }).map((_, i) => <li key={i} className="py-2"><Skeleton className="h-8" /></li>)}
-        {!loading && !rows?.length && <li className="py-6 text-center text-sm text-ink-mute">None yet.</li>}
-        <AnimatePresence initial={false}>
-          {rows?.map((r) => (
-            <motion.li key={r.id} layout initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }} className="group flex items-center gap-2 py-2">
-              {editing === r.id ? (
-                <form className="flex flex-1 gap-1" onSubmit={async (e) => { e.preventDefault(); if (await wrap(() => onRename(r.id, editValue.trim()))) setEditing(null); }}>
-                  <input autoFocus value={editValue} onChange={(e) => setEditValue(e.target.value)} className="h-9 min-w-0 flex-1 rounded-lg border border-indigo bg-card px-2.5 text-sm focus:outline-none" />
-                  <button type="submit" aria-label="Save" className="grid size-9 place-items-center rounded-lg text-leaf hover:bg-leaf-100"><Check className="size-4" /></button>
-                  <button type="button" aria-label="Cancel" onClick={() => setEditing(null)} className="grid size-9 place-items-center rounded-lg text-ink-mute hover:bg-paper-2"><X className="size-4" /></button>
-                </form>
-              ) : (
-                <>
-                  <span className="flex-1 truncate font-semibold">{r.name}</span>
-                  <button aria-label={`Rename ${r.name}`} onClick={() => { setEditing(r.id); setEditValue(r.name); }} className="grid size-9 place-items-center rounded-lg text-ink-mute opacity-0 transition group-hover:opacity-100 hover:bg-paper-2 focus:opacity-100"><Pencil className="size-4" /></button>
-                  <button aria-label={`Delete ${r.name}`} onClick={() => wrap(() => onRemove(r.id), `${r.name} removed`)} className="grid size-9 place-items-center rounded-lg text-ink-mute opacity-0 transition group-hover:opacity-100 hover:bg-madder-100 hover:text-madder focus:opacity-100"><Trash2 className="size-4" /></button>
-                </>
-              )}
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
     </Card>
   );
 }
 
-/** Trades are shared by every company; products pick one (or create one) when saved. */
-export function Trades() {
-  const trades = useTrades();
-  const tr = useTradeMutations();
+function CategoryCard({ t }: { t: Trade }) {
+  const { rename, remove, setSizes } = useTradeMutations();
+  const [editing, setEditing] = useState(false);
+  const [newName, setNewName] = useState(t.name);
+  const [draft, setDraft] = useState('');
+  const [confirm, setConfirm] = useState(false);
+
+  const saveSizes = (next: string[]) => attempt(() => setSizes.mutateAsync({ id: t.id, sizes: sortSizes(next) }));
+
+  const addSize = async (e: FormEvent) => {
+    e.preventDefault();
+    const parts = draft.split(',').map((s) => s.trim().replace(/\s+/g, ' ').slice(0, 20)).filter(Boolean)
+      .filter((s) => !t.sizes.some((x) => x.toLowerCase() === s.toLowerCase()));
+    if (!parts.length) return setDraft('');
+    if (await saveSizes([...t.sizes, ...parts])) setDraft('');
+  };
+
+  const dropSize = (s: string) => {
+    if (t.sizes.length <= 1) return toast.error('A category needs at least one size');
+    saveSizes(t.sizes.filter((x) => x !== s));
+  };
 
   return (
-    <Page>
-      <Breadcrumbs back="/admin/companies" items={[{ label: 'Companies', to: '/admin/companies' }, { label: 'Trades' }]} />
-      <PageHeader eyebrow="Set-up" title={<>Trades</>} />
-      <div className="max-w-xl">
-        <MasterList title="Trades" hint="Sections like Vests, Briefs or Night suits. A trade that products still use can’t be deleted." rows={trades.data} loading={trades.isPending}
-          onAdd={(v) => tr.create.mutateAsync(v)} onRename={(id, name) => tr.rename.mutateAsync({ id, name })} onRemove={(id) => tr.remove.mutateAsync(id)} />
+    <Card className="group p-5">
+      <div className="flex items-center gap-2">
+        {editing ? (
+          <form className="flex flex-1 gap-1" onSubmit={async (e) => { e.preventDefault(); if (await attempt(() => rename.mutateAsync({ id: t.id, name: newName }))) setEditing(false); }}>
+            <input autoFocus value={newName} maxLength={80} onChange={(e) => setNewName(e.target.value)} aria-label="Category name" className="h-10 min-w-0 flex-1 rounded-lg border border-indigo bg-card px-3 font-display text-lg focus:outline-none" />
+            <button type="submit" aria-label="Save name" className="grid size-10 place-items-center rounded-lg text-leaf hover:bg-leaf-100"><Check className="size-4" /></button>
+            <button type="button" aria-label="Cancel" onClick={() => { setEditing(false); setNewName(t.name); }} className="grid size-10 place-items-center rounded-lg text-ink-mute hover:bg-paper-2"><X className="size-4" /></button>
+          </form>
+        ) : (
+          <>
+            <h3 className="min-w-0 flex-1 truncate font-display text-xl font-medium">{t.name}</h3>
+            <button aria-label={`Rename ${t.name}`} title="Rename" onClick={() => setEditing(true)} className="grid size-9 place-items-center rounded-lg text-ink-mute transition hover:bg-paper-2 hover:text-ink"><Pencil className="size-4" /></button>
+            <button aria-label={`Delete ${t.name}`} title="Delete category" onClick={() => setConfirm(true)} className="grid size-9 place-items-center rounded-lg text-ink-mute transition hover:bg-madder-100 hover:text-madder"><Trash2 className="size-4" /></button>
+          </>
+        )}
       </div>
-    </Page>
+
+      <p className="label-caps mt-3 mb-2">Sizes</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <AnimatePresence initial={false}>
+          {t.sizes.map((s) => (
+            <motion.span key={s} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+              className="inline-flex items-center gap-1 rounded-full bg-indigo-100 py-1 pr-1 pl-3 text-[13px] font-semibold text-indigo">
+              {s}
+              <button type="button" onClick={() => dropSize(s)} aria-label={`Remove size ${s}`} title="Remove size" className="grid size-5 place-items-center rounded-full hover:bg-indigo hover:text-paper">
+                <X className="size-3" />
+              </button>
+            </motion.span>
+          ))}
+        </AnimatePresence>
+        <form onSubmit={addSize} className="flex items-center">
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="+ Add size" aria-label={`Add a size to ${t.name}`}
+            className="h-8 w-28 rounded-full border border-dashed border-line-strong bg-transparent px-3 text-[13px] focus:border-indigo focus:outline-none" />
+          {draft.trim() && <button type="submit" aria-label="Add size" className="ml-1 grid size-8 place-items-center rounded-full bg-indigo text-paper"><Plus className="size-4" /></button>}
+        </form>
+      </div>
+      <p className="mt-2 text-xs text-ink-mute">Removing a size here doesn’t change products already using it; it just stops being offered for new ones.</p>
+
+      <Confirm open={confirm} onClose={() => setConfirm(false)} loading={remove.isPending} title={`Delete ${t.name}?`} confirmLabel="Delete category"
+        body="Only a category with no products in it can be deleted. Move or delete its products first."
+        onConfirm={async () => { if (await attempt(() => remove.mutateAsync(t.id), `${t.name} deleted`)) setConfirm(false); }} />
+    </Card>
   );
 }
