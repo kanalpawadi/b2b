@@ -28,7 +28,7 @@ function Gate({ icon, title, body, children }: { icon: React.ReactNode; title: s
 export function AwaitingApproval() {
   const { signOut, refreshProfile } = useAuth();
   return (
-    <Gate icon={<Clock className="size-9" />} title="Waiting for the owner" body="Your request is in. The owner has been notified and will approve your admin access shortly.">
+    <Gate icon={<Clock className="size-9" />} title="Waiting for approval" body="Your request is in. The admins have been notified and one of them will approve your access shortly.">
       <Button variant="outline" icon={<RefreshCw className="size-4" />} onClick={() => refreshProfile()}>Check again</Button>
       <Button variant="ghost" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
     </Gate>

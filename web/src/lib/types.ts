@@ -47,9 +47,12 @@ export interface Company {
   updated_at: string;
 }
 
+/** A category of products (Vests, Briefs…). Shown as "Category" in the app. */
 export interface Trade {
   id: string;
   name: string;
+  /** Sizes this category is sold in; products pick from these. */
+  sizes: string[];
   created_at: string;
 }
 
@@ -86,6 +89,7 @@ export interface Product {
   name: string;
   sku: string | null;
   description: string | null;
+  mrp: number | null;
   /** Storage paths of uploaded photos, or full http(s) image URLs. */
   image_paths: string[];
   sizes: string[];
@@ -177,4 +181,13 @@ export interface DashboardStats {
   pending_admins: number;
   daily: { day: string; orders: number; pieces: number }[];
   top_products: { product_name: string; company_name: string; pieces: number; packs: number }[];
+}
+
+/** Packs and pieces for one product over a period (dashboard_breakdown). */
+export interface BreakdownRow {
+  company_name: string;
+  product_name: string;
+  packs: number;
+  pieces: number;
+  orders: number;
 }

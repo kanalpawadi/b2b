@@ -1,30 +1,197 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { ArrowUpRight, Megaphone, Send, Trash2, UserPlus } from 'lucide-react';
+import { ArrowUpRight, Eye, Megaphone, Send, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAnnouncements, useDashboard, useDeleteAnnouncement, useNotifications, useOrders, usePostAnnouncement } from '../../lib/queries';
-import { dateTime, num, relative } from '../../lib/format';
+import {
+  useAnnouncements, useBreakdown, useDashboard, useDeleteAnnouncement, useNotifications, useOrders, useOrdersSince, usePostAnnouncement,
+} from '../../lib/queries';
+import { dateTime, istStart, num, relative, timeOnly } from '../../lib/format';
 import { friendlyError } from '../../lib/supabase';
-import { Button, Card, Input, OrderPill, PageHeader, Skeleton, TextArea } from '../../components/ui';
+import { Button, Card, Input, OrderPill, PageHeader, Sheet, Skeleton, TextArea } from '../../components/ui';
 import { AlertIcon, alertLink } from '../notifications/Alerts';
 import { ease, listChild, listParent, Page, Ticker } from '../../components/motion';
 import { useMe } from '../auth/AuthProvider';
-import type { DashboardStats } from '../../lib/types';
+import type { BreakdownRow, DashboardStats } from '../../lib/types';
 
-function Stat({ label, value, format, tone, to }: { label: string; value: number; format: (n: number) => string; tone?: 'dark' | 'accent'; to?: string }) {
+function Stat({ label, value, format, tone, to, onOpen }: {
+  label: string; value: number; format: (n: number) => string; tone?: 'dark' | 'accent'; to?: string; onOpen?: () => void;
+}) {
+  const live = Boolean(to || onOpen);
   const body = (
-    <motion.div variants={listChild} whileHover={to ? { y: -3 } : undefined} className={clsx(
-      'relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5',
+    <motion.div variants={listChild} whileHover={live ? { y: -3 } : undefined} className={clsx(
+      'relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5 text-left',
       tone === 'dark' ? 'weave grain border-indigo text-paper' : tone === 'accent' ? 'border-marigold bg-marigold text-indigo' : 'border-line bg-card',
     )}>
       <p className={clsx('relative text-[11px] font-semibold tracking-[0.14em] uppercase', tone === 'dark' ? 'text-paper/60' : tone === 'accent' ? 'text-indigo/70' : 'text-ink-mute')}>{label}</p>
       <p className="relative mt-3 font-display text-[38px] leading-none font-medium"><Ticker value={value} format={format} /></p>
       {to && <ArrowUpRight className="absolute top-4 right-4 size-4 opacity-50" />}
+      {onOpen && <span className={clsx('absolute top-4 right-4 inline-flex items-center gap-1 text-[11px] font-semibold opacity-60', tone === 'dark' && 'text-paper')}><Eye className="size-3.5" />Details</span>}
     </motion.div>
   );
-  return to ? <Link to={to}>{body}</Link> : body;
+  if (to) return <Link to={to}>{body}</Link>;
+  if (onOpen) return <button type="button" onClick={onOpen} className="block h-full w-full rounded-[var(--radius-card)] focus-visible:ring-4 focus-visible:ring-indigo/30 focus-visible:outline-none" aria-haspopup="dialog">{body}</button>;
+  return body;
+}
+
+/** Companies, each with its products ranked by packs. Companies with the most packs come first. */
+function byCompany(rows: BreakdownRow[]) {
+  const m = new Map<string, { company: string; packs: number; pieces: number; products: BreakdownRow[] }>();
+  for (const r of rows) {
+    const g = m.get(r.company_name) ?? { company: r.company_name, packs: 0, pieces: 0, products: [] };
+    g.packs += r.packs;
+    g.pieces += r.pieces;
+    g.products.push(r);
+    m.set(r.company_name, g);
+  }
+  const groups = [...m.values()];
+  groups.forEach((g) => g.products.sort((a, b) => b.packs - a.packs || b.pieces - a.pieces || a.product_name.localeCompare(b.product_name)));
+  return groups.sort((a, b) => b.packs - a.packs || a.company.localeCompare(b.company));
+}
+
+/** Company → products, rank-wise, as a list. Shared by the Product summary card and the packs popup. */
+function CompanyRanking({ rows, limit }: { rows: BreakdownRow[]; limit?: number }) {
+  const groups = useMemo(() => byCompany(rows), [rows]);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  return (
+    <motion.ol variants={listParent} initial="hidden" animate="show" className="space-y-5">
+      {groups.map((g) => {
+        const top = g.products[0]!.packs || 1;
+        const all = open[g.company] || !limit;
+        const shown = all ? g.products : g.products.slice(0, limit);
+        return (
+          <motion.li key={g.company} variants={listChild}>
+            <div className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5">
+              <p className="min-w-0 truncate font-display text-lg font-medium">{g.company}</p>
+              <p className="tabular shrink-0 text-sm font-semibold">{num(g.packs)} packs <span className="font-normal text-ink-mute">· {num(g.pieces)} pcs</span></p>
+            </div>
+            <ol className="mt-2.5 space-y-2.5">
+              {shown.map((p, i) => (
+                <li key={p.product_name}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate"><span className="tabular mr-2 inline-block w-4 font-display text-ink-mute italic">{i + 1}</span><span className="font-semibold">{p.product_name}</span></span>
+                    <span className="tabular shrink-0 font-semibold">{num(p.packs)} <span className="font-normal text-ink-mute">packs · {num(p.pieces)} pcs</span></span>
+                  </div>
+                  <div className="mt-1 ml-6 h-1.5 overflow-hidden rounded-full bg-paper-2">
+                    <motion.div className="h-full rounded-full bg-indigo" initial={{ width: 0 }} animate={{ width: `${(p.packs / top) * 100}%` }} transition={{ duration: 0.8, delay: 0.15 + i * 0.05, ease }} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {limit && g.products.length > limit && (
+              <button type="button" onClick={() => setOpen((v) => ({ ...v, [g.company]: !all }))} className="mt-2 ml-6 text-xs font-semibold text-indigo hover:underline">
+                {all ? 'Show fewer' : `Show all ${g.products.length} products`}
+              </button>
+            )}
+          </motion.li>
+        );
+      })}
+    </motion.ol>
+  );
+}
+
+function ProductSummary() {
+  const since = useMemo(() => new Date(Date.now() - 30 * 86_400_000).toISOString(), []);
+  const data = useBreakdown(since);
+  return (
+    <Card className="p-5 sm:p-6">
+      <p className="label-caps">30 days · by company</p>
+      <p className="mt-1 font-display text-2xl font-medium">Product summary</p>
+      <div className="mt-5">
+        {data.isPending ? (
+          <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div>
+        ) : data.isError ? (
+          <p className="text-sm text-ink-mute">Couldn’t load the summary. <button className="font-semibold text-indigo hover:underline" onClick={() => data.refetch()}>Try again</button></p>
+        ) : !data.data.length ? (
+          <p className="text-sm text-ink-mute">Each company’s products will rank here once orders come in.</p>
+        ) : (
+          <div className="max-h-[520px] overflow-y-auto pr-1"><CompanyRanking rows={data.data} limit={5} /></div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function TodayOrdersSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const since = useMemo(() => istStart('day'), [open]);
+  const list = useOrdersSince(since, open);
+  const rows = list.data ?? [];
+  const live = rows.filter((o) => o.status !== 'cancelled');
+  return (
+    <Sheet open={open} onClose={onClose} wide title={<span>Orders <em className="text-indigo">today</em></span>}>
+      {list.isPending ? (
+        <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
+      ) : !rows.length ? (
+        <p className="py-8 text-center text-sm text-ink-mute">No orders yet today.</p>
+      ) : (
+        <>
+          <div className="mb-4 grid grid-cols-3 gap-2">
+            <Mini label="Orders" value={rows.length} />
+            <Mini label="Packs" value={live.reduce((s, o) => s + o.items.reduce((t, i) => t + i.packs, 0), 0)} />
+            <Mini label="Pieces" value={live.reduce((s, o) => s + o.total_pieces, 0)} />
+          </div>
+          <motion.ul variants={listParent} initial="hidden" animate="show" className="space-y-3">
+            {rows.map((o) => (
+              <motion.li key={o.id} variants={listChild}>
+                <Link to={`/admin/orders/${o.id}`} onClick={onClose} className="block rounded-2xl border border-line bg-card p-4 transition hover:border-indigo hover:shadow-[var(--shadow-lift)]">
+                  <div className="flex items-center gap-3">
+                    <span className="tabular font-display font-semibold text-ink-mute">#{o.order_number}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{o.shop_name ?? o.retailer_name}{o.city && <span className="font-normal text-ink-mute"> · {o.city}</span>}</span>
+                    <OrderPill status={o.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-ink-mute">{timeOnly(o.created_at)} · {o.items.length} {o.items.length === 1 ? 'line' : 'lines'} · {num(o.total_pieces)} pcs</p>
+                  <ul className="mt-2.5 space-y-1 border-t border-line pt-2.5 text-[13px]">
+                    {o.items.map((it) => (
+                      <li key={it.id} className="flex justify-between gap-3">
+                        <span className="min-w-0 truncate"><span className="font-semibold">{it.product_name}</span> <span className="text-ink-mute">· {it.company_name} · {it.pack_label}</span></span>
+                        <span className="tabular shrink-0">{num(it.packs)} × {it.pieces_per_pack}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </Link>
+              </motion.li>
+            ))}
+          </motion.ul>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function MonthPacksSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const since = useMemo(() => istStart('month'), [open]);
+  const data = useBreakdown(since, open);
+  const rows = data.data ?? [];
+  const month = new Date().toLocaleDateString('en-IN', { month: 'long' });
+  return (
+    <Sheet open={open} onClose={onClose} wide title={<span>Packs in <em className="text-indigo">{month}</em></span>}>
+      {data.isPending ? (
+        <div className="space-y-3">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
+      ) : !rows.length ? (
+        <p className="py-8 text-center text-sm text-ink-mute">No packs ordered this month yet.</p>
+      ) : (
+        <>
+          <div className="mb-5 grid grid-cols-3 gap-2">
+            <Mini label="Packs" value={rows.reduce((s, r) => s + r.packs, 0)} />
+            <Mini label="Pieces" value={rows.reduce((s, r) => s + r.pieces, 0)} />
+            <Mini label="Companies" value={new Set(rows.map((r) => r.company_name)).size} />
+          </div>
+          <CompanyRanking rows={rows} />
+          <p className="mt-6 text-xs text-ink-mute">Cancelled orders aren’t counted.</p>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function Mini({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl bg-paper-2 px-3 py-2.5">
+      <p className="text-[10.5px] font-semibold tracking-[0.12em] text-ink-mute uppercase">{label}</p>
+      <p className="tabular mt-0.5 font-display text-xl font-medium">{num(value)}</p>
+    </div>
+  );
 }
 
 function DailyChart({ daily }: { daily: DashboardStats['daily'] }) {
@@ -72,12 +239,16 @@ export function Dashboard() {
   const stats = useDashboard();
   const open = useOrders({ status: 'placed' });
   const s = stats.data;
+  const [sheet, setSheet] = useState<'today' | 'month' | null>(null);
+  const close = useCallback(() => setSheet(null), []);
 
   return (
     <Page>
+      <TodayOrdersSheet open={sheet === 'today'} onClose={close} />
+      <MonthPacksSheet open={sheet === 'month'} onClose={close} />
       <PageHeader eyebrow={new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} title={<>Namaste, <em className="text-indigo">{me.full_name.split(' ')[0]}</em></>} />
 
-      {s && s.pending_admins > 0 && me.is_owner && (
+      {s && s.pending_admins > 0 && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
           <Link to="/admin/users?tab=pending" className="mb-6 flex items-center gap-3 rounded-2xl border border-marigold bg-marigold-100 p-4 text-sm font-semibold text-[#6d470c]">
             <UserPlus className="size-5" />
@@ -92,8 +263,8 @@ export function Dashboard() {
       ) : (
         <motion.div variants={listParent} initial="hidden" animate="show" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Open orders" value={s.open_orders} format={num} tone="accent" to="/admin/orders" />
-          <Stat label="Orders today" value={s.orders_today} format={num} />
-          <Stat label="Packs this month" value={s.month_packs} format={num} tone="dark" />
+          <Stat label="Orders today" value={s.orders_today} format={num} onOpen={() => setSheet('today')} />
+          <Stat label="Packs this month" value={s.month_packs} format={num} tone="dark" onOpen={() => setSheet('month')} />
           <Stat label="Active retailers" value={s.retailers} format={num} to="/admin/users" />
         </motion.div>
       )}
@@ -106,30 +277,7 @@ export function Dashboard() {
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {s ? <DailyChart daily={s.daily} /> : <Skeleton className="h-72" />}
 
-        <Card className="p-5 sm:p-6">
-          <p className="label-caps">30 days</p>
-          <p className="mt-1 font-display text-2xl font-medium">Best sellers</p>
-          {!s?.top_products.length ? (
-            <p className="mt-6 text-sm text-ink-mute">Your best-selling designs will rank here once orders come in.</p>
-          ) : (
-            <ol className="mt-5 space-y-4">
-              {s.top_products.map((p, i) => {
-                const pct = (p.pieces / s.top_products[0]!.pieces) * 100;
-                return (
-                  <li key={p.product_name + p.company_name}>
-                    <div className="flex items-baseline justify-between gap-3 text-sm">
-                      <span className="min-w-0 truncate"><span className="mr-2 font-display text-ink-mute italic">{i + 1}</span><span className="font-semibold">{p.product_name}</span> <span className="text-ink-mute">· {p.company_name}</span></span>
-                      <span className="tabular shrink-0 font-semibold">{num(p.packs)} packs <span className="font-normal text-ink-mute">· {num(p.pieces)} pcs</span></span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-paper-2">
-                      <motion.div className="h-full rounded-full bg-indigo" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.9, delay: 0.2 + i * 0.08, ease }} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </Card>
+        <ProductSummary />
       </div>
 
       <Card className="mt-6 p-5 sm:p-6">

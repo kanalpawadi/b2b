@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import type {
-  AdminInvite, Announcement, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
+  AdminInvite, Announcement, BreakdownRow, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
   Product, ProductWithRefs, Trade,
 } from './types';
 
@@ -11,8 +11,8 @@ async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Pro
   return data as T;
 }
 
-// Columns listed on purpose: prices (price_per_piece, mrp) aren't readable by any browser.
-const PRODUCT_SELECT = 'id, company_id, trade_id, name, sku, description, image_paths, sizes, colours, pack_of, is_active, created_at, updated_at, company:companies(id,name,logo_path), trade:trades(id,name), packs:product_packs(*)';
+// Columns listed on purpose: the rate (price_per_piece) isn't readable by any browser.
+const PRODUCT_SELECT = 'id, company_id, trade_id, name, sku, description, mrp, image_paths, sizes, colours, pack_of, is_active, created_at, updated_at, company:companies(id,name,logo_path), trade:trades(id,name), packs:product_packs(*)';
 
 function sortPacks(p: ProductWithRefs): ProductWithRefs {
   return { ...p, packs: [...p.packs].sort((a, b) => a.sort_order - b.sort_order) };
@@ -154,7 +154,11 @@ export interface ProductInput {
   /** An existing trade, or null with trade_name set to create one. */
   trade_id: string | null;
   trade_name: string | null;
+  /** Sizes for a new category (or ones to add to an existing one). */
+  trade_sizes: string[];
   name: string;
+  mrp: number;
+  description: string;
   colours: string[];
   sizes: string[];
   image_paths: string[];
@@ -169,7 +173,7 @@ export function useSaveProduct() {
     mutationFn: ({ id, input }: { id?: string; input: ProductInput }) =>
       unwrap<Product>(supabase.rpc('save_product', {
         p_id: id ?? null, p_company_id: input.company_id, p_trade_id: input.trade_id, p_trade_name: input.trade_name,
-        p_name: input.name, p_colours: input.colours, p_sizes: input.sizes,
+        p_trade_sizes: input.trade_sizes, p_name: input.name, p_mrp: input.mrp, p_description: input.description, p_colours: input.colours, p_sizes: input.sizes,
         p_image_paths: input.image_paths, p_pack_of: input.pack_of, p_is_active: input.is_active,
       })),
     onSuccess: (p) => {
@@ -280,6 +284,23 @@ export function useSetOrderStatus() {
 
 export const useDashboard = () =>
   useQuery({ queryKey: ['dashboard'], queryFn: () => unwrap<DashboardStats>(supabase.rpc('dashboard_stats')), refetchInterval: 60_000 });
+
+/** Packs and pieces per company and product since `since` (ISO time). */
+export const useBreakdown = (since: string, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard', 'breakdown', since],
+    enabled,
+    queryFn: () => unwrap<BreakdownRow[]>(supabase.rpc('dashboard_breakdown', { p_since: since })),
+  });
+
+/** Every order placed since `since` (ISO time), newest first. */
+export const useOrdersSince = (since: string, enabled = true) =>
+  useQuery({
+    queryKey: ['orders', 'since', since],
+    enabled,
+    queryFn: () =>
+      unwrap<OrderWithItems[]>(supabase.from('orders').select('*, items:order_items(*)').gte('created_at', since).order('created_at', { ascending: false }).limit(200)),
+  });
 
 export function useDirectory() {
   return useQuery({

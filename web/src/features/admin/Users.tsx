@@ -14,7 +14,6 @@ import { useMe } from '../auth/AuthProvider';
 type Tab = 'retailers' | 'admins' | 'pending';
 
 export function Users() {
-  const me = useMe();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'retailers';
   const [search, setSearch] = useState('');
@@ -38,12 +37,12 @@ export function Users() {
         <Input className="h-10 max-w-xs rounded-full" placeholder="Name, shop, city, phone or email" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
 
-      {tab === 'admins' && me.is_owner && <AddAdmin />}
+      {tab === 'admins' && <AddAdmin />}
 
       {dir.isPending ? (
         <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : !rows.length ? (
-        <Empty icon={<UsersIcon className="size-7" />} title={tab === 'pending' ? 'No requests' : 'Nobody here yet'} body={tab === 'retailers' ? 'Retailers appear here once they register and confirm their email.' : tab === 'pending' ? 'New admin requests wait here for the super admin.' : 'Only you so far.'} />
+        <Empty icon={<UsersIcon className="size-7" />} title={tab === 'pending' ? 'No requests' : 'Nobody here yet'} body={tab === 'retailers' ? 'Retailers appear here once they register and confirm their email.' : tab === 'pending' ? 'New admin requests wait here for any admin to approve.' : 'Only you so far.'} />
       ) : (
         <motion.ul key={tab} variants={listParent} initial="hidden" animate="show" className="space-y-2">
           {rows.map((u) => (
@@ -57,7 +56,7 @@ export function Users() {
   );
 }
 
-/** Super admin only: add an admin by email, and see who hasn't signed up yet. */
+/** Any admin: add an admin by email, and see who hasn't signed up yet. */
 function AddAdmin() {
   const invites = useAdminInvites(true);
   const invite = useInviteAdmin();
@@ -150,7 +149,8 @@ export function UserDetail() {
   if (!user.data) return <Empty icon={<UsersIcon className="size-7" />} title="Not found" body="This account may have been deleted." />;
   const u = user.data;
 
-  const canManage = u.id !== me.id && !u.is_owner && (u.role === 'retailer' || me.is_owner);
+  // Any admin can settle a pending admin request; pausing or deleting an existing admin is the super admin's call.
+  const canManage = u.id !== me.id && !u.is_owner && (u.role === 'retailer' || u.status === 'pending' || me.is_owner);
   const run = () => {
     if (!confirm) return;
     setStatus.mutate({ id: u.id, status: confirm === 'block' ? 'blocked' : 'active' }, {

@@ -8,6 +8,7 @@ import { useAuth, useMe } from '../features/auth/AuthProvider';
 import { useNotifications } from '../lib/queries';
 import { useCart, cartTotals } from '../lib/cart';
 import { Avatar } from './ui';
+import { UpdatePopup } from '../features/catalogue/UpdatePopup';
 
 export interface NavItem {
   to: string;
@@ -110,6 +111,7 @@ export function RetailerShell() {
 
   return (
     <div className="min-h-dvh pb-28 lg:pb-12">
+      <UpdatePopup />
       <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
           <NavLink to="/"><Wordmark /></NavLink>

@@ -48,3 +48,14 @@ export function initials(name: string): string {
     .map((w) => w[0]!.toUpperCase())
     .join('');
 }
+
+/** Midnight in India (where the business runs) as an ISO time: today, or the 1st of this month. */
+export function istStart(of: 'day' | 'month'): string {
+  const ymd = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
+  const d = of === 'month' ? `${ymd.slice(0, 8)}01` : ymd;
+  return new Date(`${d}T00:00:00+05:30`).toISOString();
+}
+
+export function timeOnly(iso: string): string {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+}

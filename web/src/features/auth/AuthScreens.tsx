@@ -241,7 +241,7 @@ export function AdminJoin() {
   return (
     <AuthLayout
       title={<>Staff <em className="text-indigo">access.</em></>}
-      subtitle="The super admin approves every new admin, or adds you directly. The very first admin becomes the super admin."
+      subtitle="Any admin can approve your request, or add you directly. The very first admin becomes the super admin."
       footer={<Link to="/sign-in" className="font-semibold text-indigo hover:underline">← Back to sign in</Link>}
     >
       <SignUpForm staff />
