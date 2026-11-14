@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowLeft, ChevronRight, ClipboardList, Phone } from 'lucide-react';
+import { ArrowLeft, ChevronRight, ClipboardList, Phone, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { useOrder, useOrders, useSetOrderStatus } from '../../lib/queries';
+import { useDeleteOrder, useOrder, useOrders, useSetOrderStatus } from '../../lib/queries';
 import { friendlyError } from '../../lib/supabase';
 import { dateTime, displayPhone, num, packSummary, relative } from '../../lib/format';
 import type { Order, OrderStatus } from '../../lib/types';
@@ -81,7 +81,9 @@ export function OrderDetail({ admin }: { admin?: boolean }) {
   const navigate = useNavigate();
   const order = useOrder(id);
   const setStatus = useSetOrderStatus();
+  const delOrder = useDeleteOrder();
   const [confirm, setConfirm] = useState<'completed' | 'cancelled' | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [reason, setReason] = useState('');
 
   if (order.isPending) return <div className="space-y-4"><Skeleton className="h-10 w-48" /><Skeleton className="h-64" /></div>;
@@ -185,8 +187,19 @@ export function OrderDetail({ admin }: { admin?: boolean }) {
               {canCancel && <Button className={admin ? '' : 'flex-1'} variant="outline" onClick={() => setConfirm('cancelled')}>Cancel order</Button>}
             </div>
           )}
+
+          {admin && (
+            <Button variant="ghost" className="w-full text-madder" icon={<Trash2 className="size-4" />} onClick={() => setDeleting(true)}>Delete order</Button>
+          )}
         </div>
       </div>
+
+      <Confirm open={deleting} onClose={() => setDeleting(false)} loading={delOrder.isPending} title={`Delete order #${o.order_number}?`} confirmLabel="Delete order"
+        body="This removes the order and its lines for good, from the board, the retailer’s history and the totals. It can’t be undone. To keep a record, cancel it instead."
+        onConfirm={() => delOrder.mutate(o.id, {
+          onSuccess: () => { toast.success(`Order #${o.order_number} deleted`); navigate('/admin/orders', { replace: true }); },
+          onError: (e) => toast.error(friendlyError(e)),
+        })} />
 
       <Confirm
         open={!!confirm}

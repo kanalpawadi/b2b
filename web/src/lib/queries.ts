@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
+import { removeCompanyLogo, removeProductImages } from './images';
 import type {
   AdminInvite, Announcement, BreakdownRow, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
   Product, ProductWithRefs, Trade,
@@ -66,11 +67,20 @@ export function useUpdateCompany() {
   });
 }
 
+/** Deletes a company and every product in it (admin_delete_company), then clears their files from storage. */
 export function useDeleteCompany() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => unwrap(supabase.from('companies').delete().eq('id', id)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['companies'] }),
+    mutationFn: async (id: string) => {
+      const r = await unwrap<{ logo: string | null; images: string[] }>(supabase.rpc('admin_delete_company', { p_id: id }));
+      await Promise.allSettled([removeCompanyLogo(r.logo), removeProductImages(r.images)]);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['companies'] });
+      qc.invalidateQueries({ queryKey: ['products'] });
+      qc.invalidateQueries({ queryKey: ['company-trades'] });
+      qc.invalidateQueries({ queryKey: ['announcements'] });
+    },
   });
 }
 
@@ -285,6 +295,31 @@ export function useSetOrderStatus() {
 }
 
 // ---------- admin ----------
+
+export function useDeleteOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => unwrap(supabase.rpc('admin_delete_order', { p_id: id })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['orders'] });
+      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: ['notifications'] });
+      qc.invalidateQueries({ queryKey: ['directory'] });
+    },
+  });
+}
+
+/** Super admin: wipe every order, product, company, category and update. Accounts stay. */
+export function useClearAllData() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const r = await unwrap<{ logos: string[]; images: string[] }>(supabase.rpc('admin_clear_catalogue_and_orders'));
+      await Promise.allSettled([...r.logos.map((l) => removeCompanyLogo(l)), removeProductImages(r.images)]);
+    },
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
 
 export const useDashboard = () =>
   useQuery({ queryKey: ['dashboard'], queryFn: () => unwrap<DashboardStats>(supabase.rpc('dashboard_stats')), refetchInterval: 60_000 });

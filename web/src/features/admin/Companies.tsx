@@ -264,6 +264,7 @@ export function CompanyDetail() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [typed, setTyped] = useState('');
 
   const c = company.data;
   const rows = useMemo(() => {
@@ -311,7 +312,7 @@ export function CompanyDetail() {
           <Button variant="ghost" size="sm" icon={c.is_active ? <EyeOff className="size-4" /> : <Eye className="size-4" />} onClick={toggle} loading={update.isPending}>
             {c.is_active ? 'Hide' : 'Show'}
           </Button>
-          {!products.data?.length && <Button variant="ghost" size="sm" className="text-madder" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>Delete</Button>}
+          <Button variant="ghost" size="sm" className="text-madder" icon={<Trash2 className="size-4" />} onClick={() => { setTyped(''); setConfirmDelete(true); }}>Delete</Button>
         </div>
       </div>
 
@@ -358,11 +359,22 @@ export function CompanyDetail() {
 
       {editing && <EditCompany company={c} onClose={() => setEditing(false)} />}
       <Confirm open={confirmDelete} onClose={() => setConfirmDelete(false)} loading={del.isPending} title={`Delete ${c.name}?`} confirmLabel="Delete company"
-        body="It has no products, so nothing else changes. If you might sell it again, hide it instead."
-        onConfirm={() => del.mutate(c.id, {
-          onSuccess: () => { removeCompanyLogo(c.logo_path); toast.success(`${c.name} deleted`); navigate('/admin/companies'); },
-          onError: (e) => toast.error(friendlyError(e)),
-        })} />
+        body={products.data?.length
+          ? <>This permanently deletes <b>{c.name}</b> and all <b>{products.data.length}</b> of its products, with their photos. It can’t be undone. Past orders keep their own copy of every line. To stop selling for now, hide it instead.</>
+          : 'It has no products, so nothing else changes. If you might sell it again, hide it instead.'}
+        onConfirm={() => {
+          if (products.data?.length && typed.trim().toUpperCase() !== 'DELETE') return toast.error('Type DELETE to confirm');
+          del.mutate(c.id, {
+            onSuccess: () => { toast.success(`${c.name} deleted`); navigate('/admin/companies'); },
+            onError: (e) => toast.error(friendlyError(e)),
+          });
+        }}>
+        {!!products.data?.length && (
+          <Field label="Type DELETE to confirm" htmlFor="del-company">
+            <Input id="del-company" value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} placeholder="DELETE" />
+          </Field>
+        )}
+      </Confirm>
     </Page>
   );
 }

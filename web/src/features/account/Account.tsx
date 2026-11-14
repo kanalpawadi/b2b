@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { LogOut, Trash2 } from 'lucide-react';
+import { Eraser, LogOut, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase, friendlyError } from '../../lib/supabase';
@@ -8,6 +8,7 @@ import { Avatar, Button, Card, Confirm, Field, Input, PageHeader, Select } from 
 import { Page } from '../../components/motion';
 import { useAuth, useMe } from '../auth/AuthProvider';
 import { STATES } from '../auth/states';
+import { useClearAllData } from '../../lib/queries';
 
 export function Account() {
   const me = useMe();
@@ -98,10 +99,44 @@ export function Account() {
               <Button variant="outline" className="mt-4 hover:!border-madder hover:!text-madder" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>Delete my account</Button>
             </Card>
           )}
+
+          {me.is_owner && <ClearAllData />}
         </div>
       </div>
       <Confirm open={confirmDelete} onClose={() => setConfirmDelete(false)} onConfirm={remove} loading={deleting} title="Delete your account?" confirmLabel="Delete forever"
         body="You will be signed out. Registering with this email again will start a brand-new account." />
     </Page>
+  );
+}
+
+/** Super admin only: start clean after testing. Accounts are kept; everything else goes. */
+function ClearAllData() {
+  const clear = useClearAllData();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+
+  const run = () => {
+    if (typed.trim().toUpperCase() !== 'CLEAR') return toast.error('Type CLEAR to confirm');
+    clear.mutate(undefined, {
+      onSuccess: () => { toast.success('All test data cleared', { description: 'Accounts are untouched.' }); setOpen(false); },
+      onError: (e) => toast.error(friendlyError(e)),
+    });
+  };
+
+  return (
+    <Card className="border-madder/30 p-6">
+      <p className="label-caps text-madder">Super admin</p>
+      <h2 className="mt-1 text-xl font-medium">Clear all data</h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        Deletes every order, product, company, category, update and alert, with all photos and logos. Admin and retailer accounts stay, so everyone can keep signing in.
+      </p>
+      <Button variant="outline" className="mt-4 hover:!border-madder hover:!text-madder" icon={<Eraser className="size-4" />} onClick={() => { setTyped(''); setOpen(true); }}>Clear all data</Button>
+      <Confirm open={open} onClose={() => setOpen(false)} onConfirm={run} loading={clear.isPending} title="Clear all data?" confirmLabel="Clear everything"
+        body={<>This permanently deletes <b>all orders, products, companies, categories, updates and alerts</b>. It can’t be undone.</>}>
+        <Field label="Type CLEAR to confirm" htmlFor="clear-confirm">
+          <Input id="clear-confirm" value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} placeholder="CLEAR" />
+        </Field>
+      </Confirm>
+    </Card>
   );
 }

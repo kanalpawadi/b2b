@@ -95,6 +95,7 @@ function BottomBar({ items }: { items: NavItem[] }) {
 
 export function RetailerShell() {
   const me = useMe();
+  const { signOut } = useAuth();
   const unread = useUnread();
   const { lines } = useCart();
   const { packs } = cartTotals(lines);
@@ -133,6 +134,7 @@ export function RetailerShell() {
               </NavLink>
             ))}
           </nav>
+          <div className="flex items-center gap-1">
           <motion.button
             onClick={() => navigate('/cart')}
             whileTap={{ scale: 0.95 }}
@@ -153,6 +155,10 @@ export function RetailerShell() {
               </motion.span>
             </AnimatePresence>
           </motion.button>
+          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="grid size-11 place-items-center rounded-full text-ink-soft transition hover:bg-paper-2 hover:text-ink">
+            <LogOut className="size-[18px]" />
+          </button>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-10">
