@@ -6,10 +6,12 @@ import { useTradeMutations, useTrades } from '../../lib/queries';
 import { friendlyError } from '../../lib/supabase';
 import { sortSizes } from '../../lib/sizes';
 import { Button, Card, Confirm, Empty, Field, Input, PageHeader, Skeleton } from '../../components/ui';
+import { CategoryArt } from '../../components/Artwork';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { TagInput } from '../../components/TagInput';
 import { listChild, listParent, Page } from '../../components/motion';
 import type { Trade } from '../../lib/types';
+import { DrawingPicker } from './DrawingPicker';
 
 
 async function attempt(fn: () => Promise<unknown>, ok?: string) {
@@ -39,6 +41,8 @@ export function Trades() {
           ) : !trades.data?.length ? (
             <Empty icon={<Tags className="size-7" />} title="No categories yet" body="Add your first category with its sizes. You can also create one while adding a product." />
           ) : (
+            <>
+            <p className="mb-3 text-sm text-ink-mute">Tap a drawing to change it. Removing a size only stops it being offered for new products.</p>
             <motion.ul variants={listParent} initial="hidden" animate="show" className="space-y-3">
               <AnimatePresence initial={false}>
                 {trades.data.map((t) => (
@@ -48,6 +52,7 @@ export function Trades() {
                 ))}
               </AnimatePresence>
             </motion.ul>
+            </>
           )}
         </div>
       </div>
@@ -76,6 +81,10 @@ function AddCategory() {
     <Card className="h-fit p-5 lg:sticky lg:top-24">
       <h2 className="text-2xl font-medium">New category</h2>
       <p className="mt-1 text-sm text-ink-mute">Products added to it choose from these sizes.</p>
+      <div className="mt-4 flex items-center gap-3 rounded-2xl bg-paper-2 p-3">
+        <CategoryArt category={{ name }} className="size-16 shrink-0" rounded="rounded-xl" />
+        <p className="text-xs text-ink-mute">{name.trim() ? 'Retailers see this drawing. You can choose another after adding it.' : 'The drawing follows the name as you type.'}</p>
+      </div>
       <form onSubmit={submit} noValidate className="mt-4 space-y-4">
         <Field label="Name" htmlFor="cname" error={errors.name}>
           <Input id="cname" value={name} maxLength={80} placeholder="e.g. Vests" invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} />
@@ -96,6 +105,7 @@ function CategoryCard({ t }: { t: Trade }) {
   const [newName, setNewName] = useState(t.name);
   const [draft, setDraft] = useState('');
   const [confirm, setConfirm] = useState(false);
+  const [drawing, setDrawing] = useState(false);
 
   const saveSizes = (next: string[]) => attempt(() => setSizes.mutateAsync({ id: t.id, sizes: sortSizes(next) }));
 
@@ -115,6 +125,9 @@ function CategoryCard({ t }: { t: Trade }) {
   return (
     <Card className="group p-5">
       <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setDrawing(true)} aria-label={`Change the drawing for ${t.name}`} title="Change the drawing" className="mr-1 shrink-0 rounded-xl transition hover:-rotate-2 hover:shadow-[var(--shadow-lift)]">
+          <CategoryArt category={t} className="size-14" rounded="rounded-xl" />
+        </button>
         {editing ? (
           <form className="flex flex-1 gap-1" onSubmit={async (e) => { e.preventDefault(); if (await attempt(() => rename.mutateAsync({ id: t.id, name: newName }))) setEditing(false); }}>
             <input autoFocus value={newName} maxLength={80} onChange={(e) => setNewName(e.target.value)} aria-label="Category name" className="h-10 min-w-0 flex-1 rounded-lg border border-indigo bg-card px-3 font-display text-lg focus:outline-none" />
@@ -149,8 +162,8 @@ function CategoryCard({ t }: { t: Trade }) {
           {draft.trim() && <button type="submit" aria-label="Add size" className="ml-1 grid size-8 place-items-center rounded-full bg-indigo text-paper"><Plus className="size-4" /></button>}
         </form>
       </div>
-      <p className="mt-2 text-xs text-ink-mute">Removing a size here doesn’t change products already using it; it just stops being offered for new ones.</p>
 
+      {drawing && <DrawingPicker category={t} onClose={() => setDrawing(false)} />}
       <Confirm open={confirm} onClose={() => setConfirm(false)} loading={remove.isPending} title={`Delete ${t.name}?`} confirmLabel="Delete category"
         body="Only a category with no products in it can be deleted. Move or delete its products first."
         onConfirm={async () => { if (await attempt(() => remove.mutateAsync(t.id), `${t.name} deleted`)) setConfirm(false); }} />

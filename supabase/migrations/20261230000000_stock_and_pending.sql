@@ -1246,9 +1246,11 @@ begin
   select * into v_shop from public.pending_entries where id = p_ids[1];
   select jsonb_agg(jsonb_build_object('pack_id', pack_id, 'packs', packs)) into v_items
   from (select pack_id, sum(packs) as packs from public.pending_entries where id = any (p_ids) group by pack_id) q;
-  o := public._office_order(v_items, gen_random_uuid(),
-    (select string_agg(note, '. ' order by created_at) from public.pending_entries where id = any (p_ids)),
-    v_shop.retailer_id, jsonb_build_object('shop_name', v_shop.shop_name));
+  o := public._office_order(v_items, gen_random_uuid(), null, v_shop.retailer_id, jsonb_build_object('shop_name', v_shop.shop_name));
+  -- The notes stay with the office: a shop can read its order's own note.
+  update public.supply_lines s set note = n.note
+  from (select pack_id, left(string_agg(note, '. ' order by created_at), 300) as note from public.pending_entries where id = any (p_ids) group by pack_id) n
+  where s.order_id = o.id and s.pack_id = n.pack_id;
   update public.pending_entries set status = 'ordered', order_id = o.id, updated_at = now() where id = any (p_ids);
   return o;
 end $$;

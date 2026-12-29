@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { billFileName, billRows, billTotals, orderedSizes } from './data';
-import { billWorkbook, columnName } from './excel';
-import { paginate } from './paginate';
-import { sampleBill } from './sample';
+import type { MasterRow, PendingRow, StockRow } from '../../../lib/officeQueries';
+import { paginate } from '../../documents/paginate';
+import { masterReport, pendingReport, reportTotals, stockReport } from '../../documents/report';
+import { reportWorkbook } from '../../documents/reportExcel';
+import { columnName, type workbook } from '../../documents/workbook';
+import { fileSafe } from '../../documents/save';
+import { billRows, billTotals, dispatchDoc, orderDoc, orderedSizes, pendingDoc } from './data';
+import { billWorkbook } from './excel';
+import { sampleBill, sampleOrder } from './sample';
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer;
 const images = { logo: png, screen: png, print: png };
 
-async function openWorkbook(data = sampleBill()) {
-  const files = unzipSync(new Uint8Array(await billWorkbook(data, images).toArrayBuffer()));
+async function open(book: ReturnType<typeof workbook>) {
+  const files = unzipSync(new Uint8Array(await book.toArrayBuffer()));
   return { files, xml: (path: string) => strFromU8(files[path]!) };
 }
+const openWorkbook = (data = sampleBill()) => open(billWorkbook(data, images));
 
 describe('bill rows', () => {
   it('puts every size of a design on one row and adds up the packs and pieces', () => {
@@ -23,7 +29,7 @@ describe('bill rows', () => {
   });
 
   it('keeps a product that has since been deleted', () => {
-    const items = sampleBill(1).order.items.map((i) => ({ ...i, product_id: null }));
+    const items = sampleOrder(1).order.items.map((i) => ({ ...i, product_id: null }));
     const rows = billRows(items, new Map());
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ trade: null, pieces: 36 });
@@ -34,11 +40,77 @@ describe('bill rows', () => {
   });
 
   it('names the file after the order', () => {
-    expect(billFileName(1042, 'xlsx')).toBe('MSC-Bill-1042.xlsx');
+    expect(orderDoc(sampleOrder().order).fileName).toBe('MSC-Bill-1042');
+    expect(fileSafe('Shree “New” Look / Hosiery')).toBe('Shree-New-Look-Hosiery');
+    expect(fileSafe('***')).toBe('shop');
+  });
+
+  it('stamps a cancelled order and gives the reason', () => {
+    const doc = orderDoc(sampleOrder(1, { status: 'cancelled', cancel_reason: 'Ordered twice' }).order);
+    expect(doc).toMatchObject({ stamp: 'CANCELLED', status: { label: 'Cancelled' } });
+    expect(doc.notes.at(-1)).toEqual({ label: 'Cancelled', text: 'Ordered twice', bad: true });
   });
 });
 
-describe('splitting a bill into pages', () => {
+const pending = (over: Partial<PendingRow>): PendingRow => ({
+  source: 'order', entry_id: 'e1', order_id: 'o1', order_number: 1043, retailer_id: 'r1', shop_name: 'Sample Garments', city: 'Pune', phone: null, company_id: 'c1', company_name: 'Example Mills', trade_id: 't1', trade_name: 'Vests',
+  product_id: 'p0', product_name: 'Cotton Rib Vest', image_path: null, pack_id: 'k80', size: '80', sort_order: 0, pieces: 6, ordered: 10, sent: 4, set_aside: 1, closed: 0, pending: 5, hold: false, note: null, created_at: '2026-12-29T09:30:00Z', ...over,
+});
+
+describe('the other two bills', () => {
+  it('lists only what one delivery took', () => {
+    const { order, products } = sampleOrder(2);
+    const { doc, items } = dispatchDoc(order, { number: 2, sent_at: '2026-12-30T05:00:00Z', lines: [{ order_item_id: 'p0-85', packs: 1 }, { order_item_id: 'p1-L', packs: 3 }] });
+    expect(doc).toMatchObject({ kicker: 'DISPATCH BILL', title: '#1042-2', at: '2026-12-30T05:00:00Z', fileName: 'MSC-Dispatch-1042-2' });
+    const rows = billRows(items, products);
+    expect(rows.map((r) => [r.name, r.qty])).toEqual([['Cotton Rib Vest 1', { '85': 6 }], ['Classic Brief 2', { L: 18 }]]);
+    expect(billTotals(rows)).toEqual({ packs: 4, pieces: 24 }); // pieces follow what was sent, not what was ordered
+  });
+
+  it('adds up everything a shop is waiting for, across its orders', () => {
+    const { doc, items } = pendingDoc([pending({}), pending({ order_number: 1041, pending: 2 }), pending({ source: 'manual', order_number: null, size: '85', pending: 1 })]);
+    expect(doc).toMatchObject({ kicker: 'PENDING BILL', title: '8 packs', fileName: 'MSC-Pending-Sample-Garments' });
+    expect(doc.notes).toEqual([{ label: 'From orders', text: '#1041, #1043' }]);
+    const rows = billRows(items, new Map());
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ packs: 8, pieces: 48, qty: { '80': 42, '85': 6 } });
+  });
+});
+
+describe('lists as documents', () => {
+  const master = { pack_id: 'k80', company_id: 'c1', company_name: 'Example <&> Mills', trade_id: 't1', trade_name: 'Vests', product_id: 'p0', product_name: '=1+1', image_path: null, size: '80', sort_order: 0, pieces: 6, shops: 2, pending: 9, pending_pieces: 54, waiting_since: '2026-12-29T09:30:00Z', counted: true } as MasterRow;
+  const at = new Date('2026-12-29T09:30:00Z');
+
+  it('has one value for every column', () => {
+    const stock = { pack_id: 'k', size: '80', pieces: 6, sort_order: 0, product_id: 'p', product_name: 'Vest', image_path: null, company_id: 'c', company_name: 'Mills', trade_id: 't', trade_name: 'Vests', live: true, on_shelf: null, set_aside: null, free: null, low_at: null, state: 'not_counted', pending: 0 } as StockRow;
+    for (const r of [stockReport([stock], 'Mills', [], at), pendingReport([pending({})], 'All shops', [], at), masterReport([master], 'All companies', [], at)]) {
+      expect(r.rows[0]).toHaveLength(r.columns.length);
+      expect(r.columns.reduce((s, c) => s + (c.px ?? 0), 0)).toBeLessThan(714 - 120); // room left for the product's name
+      expect(r.columns.filter((c) => !c.px)).toHaveLength(1);
+    }
+  });
+
+  it('adds up packs and pieces but not pack sizes or shops', () => {
+    const r = masterReport([master, { ...master, pending: 3, pending_pieces: 18 }], 'All companies', [], at);
+    expect(reportTotals(r)).toEqual([null, null, null, null, null, null, 12, 72]);
+  });
+
+  it('opens in Excel with filters, totals that follow them, and the logo behind', async () => {
+    const { xml } = await open(reportWorkbook(masterReport([master, master], 'Mills & Co <1>', ['2 shops'], at), images));
+    const sheet = xml('xl/worksheets/sheet1.xml');
+    const heading = Number(/Print_Titles" localSheetId="0">'Master list'!\$(\d+):/.exec(xml('xl/workbook.xml'))![1]);
+    expect(sheet).toContain(`<autoFilter ref="A${heading}:H${heading + 2}"/>`);
+    expect(sheet).toContain(`<f>SUBTOTAL(109,G${heading + 1}:G${heading + 2})</f><v>18</v>`);
+    const order = ['</sheetData>', '<autoFilter', '<mergeCells', '<printOptions', '<headerFooter>', '<drawing', '<legacyDrawingHF', '<picture'].map((t) => sheet.indexOf(t));
+    expect(order.every((at, i) => at > (order[i - 1] ?? -1))).toBe(true);
+    // A product name is never run as a formula, and odd characters don't break the file.
+    expect(sheet).not.toContain('<f>1+1</f>');
+    expect(xml('xl/sharedStrings.xml')).toContain('=1+1');
+    expect(sheet).toContain('Mills &#38;&#38; Co &#60;1&#62;');
+  });
+});
+
+describe('splitting a document into pages', () => {
   const heights = (n: number) => ({ top: 300, head: 30, rows: Array<number>(n).fill(40), total: 30, closing: 200 });
 
   it('keeps a short bill on one page', () => {

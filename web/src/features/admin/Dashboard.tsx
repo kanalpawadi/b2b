@@ -2,17 +2,18 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { ArrowUpRight, CalendarClock, Eye, Megaphone, Send, Trash2, UserPlus, X } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Eye, Megaphone, Pencil, Send, Trash2, UserPlus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  useAnnouncements, useBreakdown, useDashboard, useDeleteAnnouncement, useDirectory, useNotifications, useOrders, useOrdersSince, usePostAnnouncement,
+  useAnnouncements, useBreakdown, useDashboard, useDeleteAnnouncement, useDirectory, useEditAnnouncement, useNotifications, useOrders, useOrdersSince, usePostAnnouncement,
 } from '../../lib/queries';
 import { dateTime, istStart, num, relative, timeOnly } from '../../lib/format';
 import { friendlyError } from '../../lib/supabase';
-import { Button, Card, Confirm, Input, OrderPill, PageHeader, Sheet, Skeleton, TextArea } from '../../components/ui';
+import { Button, Card, Confirm, Field, Input, OrderPill, PageHeader, Sheet, Skeleton, TextArea } from '../../components/ui';
 import { AlertIcon, alertLink } from '../notifications/Alerts';
 import { ease, listChild, listParent, Page, Ticker } from '../../components/motion';
 import { useMe } from '../auth/AuthProvider';
+import { useStockGlance } from '../../lib/officeQueries';
 import type { Announcement, BreakdownRow, DashboardStats } from '../../lib/types';
 
 function Stat({ label, value, format, tone, to, onOpen }: {
@@ -317,6 +318,8 @@ export function Dashboard() {
         </motion.div>
       )}
 
+      <StockGlance />
+
       <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <RecentAlerts />
         <RetailerUpdates />
@@ -351,6 +354,29 @@ export function Dashboard() {
         )}
       </Card>
     </Page>
+  );
+}
+
+/** Where the stock stands, each figure a way into the page that deals with it. */
+function StockGlance() {
+  const g = useStockGlance();
+  const items = [
+    { label: 'Orders ready to send', value: g.data?.ready_orders, note: g.data ? `${num(g.data.ready_packs)} pack${g.data.ready_packs === 1 ? '' : 's'} set aside` : '', to: '/admin/orders?show=ready', tone: 'text-leaf' },
+    { label: 'Packs pending', value: g.data?.pending, note: 'Waiting for stock', to: '/admin/pending', tone: 'text-madder' },
+    { label: 'Sizes running low', value: g.data?.low, note: 'At or under the alert', to: '/admin/stock?show=low', tone: 'text-[#8a5a10]' },
+    { label: 'Sizes out of stock', value: g.data?.out, note: 'None free', to: '/admin/stock?show=out', tone: 'text-madder' },
+  ];
+  if (g.isError) return null; // the pages themselves say what is wrong
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-card)] border border-line bg-line lg:grid-cols-4">
+      {items.map((i) => (
+        <Link key={i.to} to={i.to} className="group bg-card p-4 transition hover:bg-paper-2/60 sm:px-5">
+          <p className="text-[13px] font-semibold text-ink-soft">{i.label}</p>
+          {i.value === undefined ? <Skeleton className="mt-2 h-8 w-14" /> : <p className={clsx('tabular mt-1 font-display text-[28px] leading-none font-medium', i.value > 0 ? i.tone : 'text-ink-mute')}>{num(i.value)}</p>}
+          <p className="mt-1.5 text-xs text-ink-mute group-hover:text-indigo">{i.note || '…'}</p>
+        </Link>
+      ))}
+    </div>
   );
 }
 
@@ -406,7 +432,38 @@ function localInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** What retailers see on their home page: post now or schedule, and delete any update. */
+/** Changes an update's words, and its time while it is still waiting to go live. */
+function EditUpdate({ update: a, onClose }: { update: Announcement; onClose: () => void }) {
+  const [title, setTitle] = useState(a.title);
+  const [body, setBody] = useState(a.body ?? '');
+  const waiting = new Date(a.publish_at).getTime() > Date.now();
+  const [when, setWhen] = useState(() => localInput(new Date(a.publish_at)));
+  const save = useEditAnnouncement();
+
+  const submit = () => {
+    if (!title.trim()) return toast.error('Give the update a headline');
+    let publishAt: string | undefined;
+    if (waiting && when !== localInput(new Date(a.publish_at))) {
+      const d = new Date(when);
+      if (!when || Number.isNaN(d.getTime())) return toast.error('Pick a date and time to publish');
+      if (d.getTime() <= Date.now()) return toast.error('Pick a time in the future');
+      publishAt = d.toISOString();
+    }
+    save.mutate({ id: a.id, title, body, publishAt }, { onSuccess: () => { toast.success('Update saved'); onClose(); }, onError: (e) => toast.error(friendlyError(e)) });
+  };
+
+  return (
+    <Sheet open onClose={onClose} title="Edit update" footer={<Button className="w-full" loading={save.isPending} onClick={submit}>Save update</Button>}>
+      <div className="space-y-4">
+        <Field label="Headline" htmlFor="eu-title"><Input id="eu-title" value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} /></Field>
+        <Field label="Details (optional)" htmlFor="eu-body"><TextArea id="eu-body" value={body} maxLength={1000} onChange={(e) => setBody(e.target.value)} /></Field>
+        {waiting && <Field label="Goes live on" htmlFor="eu-when"><Input id="eu-when" type="datetime-local" value={when} min={localInput(new Date())} onChange={(e) => setWhen(e.target.value)} /></Field>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** What retailers see on their home page: post now or schedule, change or delete any update. */
 function RetailerUpdates() {
   const list = useAnnouncements(30);
   const post = usePostAnnouncement();
@@ -416,6 +473,7 @@ function RetailerUpdates() {
   const [scheduling, setScheduling] = useState(false);
   const [when, setWhen] = useState('');
   const [removing, setRemoving] = useState<Announcement | null>(null);
+  const [editing, setEditing] = useState<Announcement | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [now, setNow] = useState(() => new Date().toISOString());
 
@@ -466,6 +524,10 @@ function RetailerUpdates() {
           {isScheduled ? <>Goes live {dateTime(a.publish_at)}</> : <>{a.kind === 'announcement' ? 'Posted' : 'Automatic'} · {dateTime(a.publish_at)}</>}
         </span>
       </span>
+      <button onClick={() => setEditing(a)} aria-label={`Edit update: ${a.title}`} title="Edit update"
+        className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-mute transition hover:bg-paper-2 hover:text-ink">
+        <Pencil className="size-4" />
+      </button>
       <button onClick={() => setRemoving(a)} aria-label={`Delete update: ${a.title}`} title="Delete update"
         className="grid size-8 shrink-0 place-items-center rounded-lg text-ink-mute transition hover:bg-madder-100 hover:text-madder">
         <Trash2 className="size-4" />
@@ -516,6 +578,7 @@ function RetailerUpdates() {
         </button>
       )}
 
+      {editing && <EditUpdate update={editing} onClose={() => setEditing(null)} />}
       <Confirm open={!!removing} onClose={() => setRemoving(null)} loading={del.isPending} title="Delete this update?" confirmLabel="Delete update"
         body={removing ? <>“{removing.title}” will be removed from every retailer’s home page{removing.publish_at > now ? ' and won’t be published' : ''}.</> : null}
         onConfirm={() => removing && del.mutate(removing.id, {

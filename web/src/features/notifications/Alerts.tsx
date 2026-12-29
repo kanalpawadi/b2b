@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import clsx from 'clsx';
-import { Bell, Building2, CheckCheck, PackageCheck, PackagePlus, PackageX, ShoppingCart, UserPlus } from 'lucide-react';
+import { Bell, Building2, CheckCheck, PackageCheck, PackageMinus, PackagePlus, PackageX, PencilLine, ShoppingCart, UserPlus } from 'lucide-react';
 import { useMarkAllRead, useNotifications } from '../../lib/queries';
 import { dateTime, relative } from '../../lib/format';
 import { Button, Empty, PageHeader, Skeleton } from '../../components/ui';
@@ -19,12 +19,14 @@ const icons: Record<string, React.ReactNode> = {
   admin_joined: <UserPlus className="size-4" />,
   company_added: <Building2 className="size-4" />,
   product_added: <PackagePlus className="size-4" />,
+  order_updated: <PencilLine className="size-4" />,
+  low_stock: <PackageMinus className="size-4" />,
 };
 
 export function AlertIcon({ kind }: { kind: string }) {
   return (
     <span className={clsx('mt-0.5 grid size-9 shrink-0 place-items-center rounded-full',
-      kind.includes('cancel') ? 'bg-madder-100 text-madder'
+      kind.includes('cancel') || kind === 'low_stock' ? 'bg-madder-100 text-madder'
         : kind.includes('complete') ? 'bg-leaf-100 text-leaf'
           : kind.endsWith('_added') ? 'bg-marigold-100 text-[#8a5a10]'
             : 'bg-indigo-100 text-indigo')}>
@@ -36,6 +38,7 @@ export function AlertIcon({ kind }: { kind: string }) {
 /** Where tapping an alert should go, if anywhere. */
 export function alertLink(n: Pick<Notification, 'kind' | 'order_id' | 'company_id' | 'product_id'>, admin?: boolean): string | null {
   if (n.order_id) return admin ? `/admin/orders/${n.order_id}` : `/orders/${n.order_id}`;
+  if (admin && n.kind === 'low_stock' && n.company_id) return `/admin/stock?company=${n.company_id}&show=low`;
   if (admin && n.company_id && n.product_id) return `/admin/companies/${n.company_id}/products/${n.product_id}`;
   if (admin && n.company_id) return `/admin/companies/${n.company_id}`;
   if (admin && (n.kind === 'admin_request' || n.kind === 'retailer_joined' || n.kind === 'admin_joined')) return '/admin/users';

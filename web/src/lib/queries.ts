@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { removeCompanyLogo, removeProductImages } from './images';
+import { compareSizes } from './sizes';
 import type {
   AdminInvite, Announcement, BreakdownRow, CataloguePage, CatalogueSort, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
   Product, ProductForEdit, ProductWithRefs, Trade,
@@ -21,6 +22,11 @@ function sortPacks(p: ProductWithRefs): ProductWithRefs {
 }
 
 // ---------- companies ----------
+
+/** What a change to a company, product or category alters elsewhere. */
+function refreshShelves(qc: QueryClient) {
+  for (const key of ['catalogue', 'design', 'stock', 'pending']) qc.invalidateQueries({ queryKey: [key] });
+}
 
 /** Companies by name. RLS already hides inactive ones from retailers. */
 export function useCompanies(opts: { includeHidden?: boolean } = {}) {
@@ -64,6 +70,7 @@ export function useUpdateCompany() {
       qc.invalidateQueries({ queryKey: ['companies'] });
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: ['company-trades'] });
+      refreshShelves(qc);
     },
   });
 }
@@ -81,6 +88,7 @@ export function useDeleteCompany() {
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: ['company-trades'] });
       qc.invalidateQueries({ queryKey: ['announcements'] });
+      refreshShelves(qc);
     },
   });
 }
@@ -108,6 +116,7 @@ export function useTradeMutations() {
     qc.invalidateQueries({ queryKey: ['trades'] });
     qc.invalidateQueries({ queryKey: ['company-trades'] });
     qc.invalidateQueries({ queryKey: ['products'] });
+    refreshShelves(qc);
   };
   return {
     create: useMutation({
@@ -252,6 +261,7 @@ export function useSaveProduct() {
       qc.invalidateQueries({ queryKey: ['company-trades'] });
       qc.invalidateQueries({ queryKey: ['notifications'] });
       qc.invalidateQueries({ queryKey: ['announcements'] });
+      refreshShelves(qc);
     },
   });
 }
@@ -264,6 +274,7 @@ export function useDeleteProduct() {
       qc.invalidateQueries({ queryKey: ['products'] });
       qc.invalidateQueries({ queryKey: ['company-trades'] });
       qc.invalidateQueries({ queryKey: ['announcements'] });
+      refreshShelves(qc);
     },
   });
 }
@@ -335,7 +346,12 @@ export function useOrder(id: string | undefined) {
   return useQuery({
     queryKey: ['order', id],
     enabled: Boolean(id),
-    queryFn: () => unwrap<OrderWithItems>(supabase.from('orders').select('*, items:order_items(*)').eq('id', id!).single()),
+    queryFn: async () => {
+      const o = await unwrap<OrderWithItems>(supabase.from('orders').select('*, items:order_items(*)').eq('id', id!).single());
+      // The database keeps no order: put each design's sizes together, smallest first.
+      o.items.sort((a, b) => a.company_name.localeCompare(b.company_name) || a.product_name.localeCompare(b.product_name) || compareSizes(a.pack_label, b.pack_label));
+      return o;
+    },
   });
 }
 
@@ -360,6 +376,8 @@ export function useSetOrderStatus() {
       qc.invalidateQueries({ queryKey: ['orders'] });
       qc.invalidateQueries({ queryKey: ['order', o.id] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      qc.invalidateQueries({ queryKey: ['stock'] });
+      qc.invalidateQueries({ queryKey: ['pending'] });
     },
   });
 }
@@ -375,6 +393,8 @@ export function useDeleteOrder() {
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['notifications'] });
       qc.invalidateQueries({ queryKey: ['directory'] });
+      qc.invalidateQueries({ queryKey: ['stock'] });
+      qc.invalidateQueries({ queryKey: ['pending'] });
     },
   });
 }

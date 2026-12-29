@@ -44,7 +44,7 @@ export async function openOffice(shopNames = ['Shop A', 'Shop B', 'Shop C']) {
     await db.pg.query(`update public.orders set created_at = now() - interval '1 day' + $2 * interval '1 second' where id = $1`, [o.id, n]);
     return o;
   };
-  const items = (orderId: string) => db.as<{ id: string; pack_id: string; tracked: boolean; ordered: number; set_aside: number; sent: number; closed: number; pending: number; hold: boolean }>(
+  const items = (orderId: string) => db.as<{ id: string; pack_id: string; tracked: boolean; ordered: number; set_aside: number; sent: number; closed: number; pending: number; hold: boolean; note: string | null }>(
     admin, 'select * from public.supply_lines where order_id = $1 order by pack_id', [orderId]);
   const line = async (orderId: string, pack?: string) => (await items(orderId)).find((l) => !pack || l.pack_id === pack)!;
   const status = async (orderId: string) => (await db.as<{ status: string }>(admin, 'select status from public.orders where id = $1', [orderId]))[0]!.status;

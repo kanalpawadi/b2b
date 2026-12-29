@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { Bell, Home, Info, LayoutGrid, LogOut, ShoppingBag, UserRound } from 'lucide-react';
@@ -18,6 +18,10 @@ export interface NavItem {
   badge?: number;
   /** Left out of the phone's bottom bar, which has room for five. */
   wideOnly?: boolean;
+  /** Only in the phone's bottom bar. */
+  phoneOnly?: boolean;
+  /** Pages reached through this one, so it stays lit while they are open. */
+  covers?: string[];
 }
 
 function useUnread() {
@@ -37,7 +41,7 @@ function Badge({ n, inline }: { n: number; inline?: boolean }) {
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.4, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 600, damping: 22 }}
-          className={clsx('tabular grid h-[18px] min-w-[18px] place-items-center rounded-full bg-madder px-1 text-[10.5px] font-bold text-white', !inline && 'absolute -top-1 -right-1.5 ring-2 ring-paper')}
+          className={clsx('tabular grid h-[18px] min-w-[18px] place-items-center rounded-full bg-madder px-1 text-[10.5px] font-bold text-white', !inline && 'absolute -top-1.5 left-3 ring-2 ring-paper')}
         >
           {n > 99 ? '99+' : n}
         </motion.span>
@@ -60,13 +64,14 @@ function AnimatedOutlet() {
 }
 
 function BottomBar({ items }: { items: NavItem[] }) {
+  const { pathname } = useLocation();
   return (
     <nav className="fixed inset-x-3 bottom-3 z-40 rounded-[22px] border border-line bg-card/90 p-1.5 shadow-[var(--shadow-lift)] backdrop-blur-md lg:hidden pb-[max(0.375rem,env(safe-area-inset-bottom))]">
       <ul className="flex">
         {items.filter((it) => !it.wideOnly).map((it) => (
           <li key={it.to} className="flex-1">
             <NavLink to={it.to} end={it.end} className="relative flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold">
-              {({ isActive }) => (
+              {({ isActive: here }) => { const isActive = here || Boolean(it.covers?.some((p) => pathname.startsWith(p))); return (
                 <>
                   {isActive && <motion.span layoutId="bottom-pill" className="absolute inset-0 rounded-2xl bg-indigo" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
                   <span className={clsx('relative transition-colors', isActive ? 'text-paper' : 'text-ink-mute')}>
@@ -75,7 +80,7 @@ function BottomBar({ items }: { items: NavItem[] }) {
                   </span>
                   <span className={clsx('relative transition-colors', isActive ? 'text-paper' : 'text-ink-mute')}>{it.label}</span>
                 </>
-              )}
+              ); }}
             </NavLink>
           </li>
         ))}
@@ -167,7 +172,7 @@ export function AdminShell({ items }: { items: NavItem[] }) {
   const me = useMe();
   const { signOut } = useAuth();
   const unread = useUnread();
-  const withBadges = items.map((it) => (it.to === '/admin/alerts' ? { ...it, badge: unread } : it));
+  const withBadges = items.map((it) => (it.to === '/admin/alerts' || it.phoneOnly ? { ...it, badge: unread } : it));
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -177,27 +182,27 @@ export function AdminShell({ items }: { items: NavItem[] }) {
           <p className="mt-3 inline-flex rounded-full bg-paper/10 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.16em] text-marigold">Back office</p>
         </div>
         <nav className="relative flex-1 space-y-0.5 px-3">
-          {withBadges.map((it) => (
+          {withBadges.filter((it) => !it.phoneOnly).map((it) => (
             <NavLink key={it.to} to={it.to} end={it.end} className="relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14.5px] font-semibold">
               {({ isActive }) => (
                 <>
                   {isActive && <motion.span layoutId="side-pill" className="absolute inset-0 rounded-xl bg-paper" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
-                  <span className={clsx('relative transition-colors', isActive ? 'text-indigo' : 'text-paper/70')}>
-                    {it.icon}
-                    <Badge n={it.badge ?? 0} />
-                  </span>
-                  <span className={clsx('relative transition-colors', isActive ? 'text-indigo' : 'text-paper/80 hover:text-paper')}>{it.label}</span>
+                  <span className={clsx('relative transition-colors', isActive ? 'text-indigo' : 'text-paper/70')}>{it.icon}</span>
+                  <span className={clsx('relative flex-1 transition-colors', isActive ? 'text-indigo' : 'text-paper/80 hover:text-paper')}>{it.label}</span>
+                  <span className="relative"><Badge n={it.badge ?? 0} inline /></span>
                 </>
               )}
             </NavLink>
           ))}
         </nav>
         <div className="relative m-3 flex items-center gap-3 rounded-2xl bg-paper/8 p-3">
-          <Avatar name={me.full_name} className="size-9" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{me.full_name}</p>
-            <p className="text-[11.5px] text-paper/60">{me.is_owner ? 'Super admin' : 'Admin'}</p>
-          </div>
+          <Link to="/admin/account" title="Your account" className="flex min-w-0 flex-1 items-center gap-3 rounded-xl hover:text-marigold">
+            <Avatar name={me.full_name} className="size-9" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{me.full_name}</span>
+              <span className="block text-[11.5px] text-paper/60">{me.is_owner ? 'Super admin' : 'Admin'}</span>
+            </span>
+          </Link>
           <button onClick={signOut} aria-label="Sign out" title="Sign out" className="grid size-9 place-items-center rounded-full text-paper/70 hover:bg-paper/10 hover:text-paper">
             <LogOut className="size-4" />
           </button>

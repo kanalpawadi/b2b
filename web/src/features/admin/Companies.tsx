@@ -388,6 +388,7 @@ export function CompanyDetail() {
 }
 
 function AdminProductRow({ product: p, onOpen }: { product: ProductWithRefs; onOpen: () => void }) {
+  const sizes = p.packs.filter((k) => k.is_active).length;
   return (
     <button onClick={onOpen} aria-label={`Edit ${p.name}`} className="group flex w-full items-center gap-4 rounded-2xl border border-line bg-card p-3 text-left transition hover:border-line-strong hover:shadow-[var(--shadow-lift)]">
       <ProductImage path={p.image_paths[0]} name={p.name} className={clsx('size-16 shrink-0', !p.is_active && 'opacity-50 grayscale')} rounded="rounded-xl" />
@@ -400,7 +401,7 @@ function AdminProductRow({ product: p, onOpen }: { product: ProductWithRefs; onO
         </p>
       </div>
       <div className="hidden text-right sm:block">
-        <p className="tabular font-bold">{p.packs.length} pack{p.packs.length === 1 ? '' : 's'}</p>
+        <p className="tabular font-bold">{sizes} size{sizes === 1 ? '' : 's'}</p>
         <p className={clsx('text-xs font-semibold', p.is_active ? 'text-leaf' : 'text-ink-mute')}>{p.is_active ? 'Live' : 'Hidden'}</p>
       </div>
       <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-line-strong px-3.5 text-sm font-semibold text-ink-soft transition group-hover:border-indigo group-hover:bg-indigo group-hover:text-paper">

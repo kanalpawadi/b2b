@@ -7,7 +7,7 @@ import { Page } from '../../components/motion';
 // Public pages Google's sign-in screen links to (and anyone can open). They
 // describe what this app actually stores; keep them in step with the schema.
 
-const UPDATED = '5 November 2026';
+const UPDATED = '29 December 2026';
 
 function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -45,7 +45,8 @@ export function Privacy() {
           <li><b>Account details:</b> your name and email address. If you sign in with Google, we receive only your name and email from Google. If you use a password, it is stored securely by our sign-in provider and never seen by us.</li>
           <li><b>Shop details you enter:</b> shop name, mobile number, GSTIN (optional), area, city and state.</li>
           <li><b>Orders:</b> what you order (designs, sizes, packs and quantities), any note you add, and the order’s status.</li>
-          <li><b>Sign-in session:</b> your browser keeps you signed in. We do not use advertising or tracking cookies, and we do not run analytics on you.</li>
+          <li><b>Designs you add to your cart:</b> which design and when, so we can show the most popular designs first. Only the last 90 days count; older entries are cleared the next time you add something. Other shops never see what you added.</li>
+          <li><b>Sign-in session:</b> your browser keeps you signed in. We do not use advertising or tracking cookies, and no outside analytics service.</li>
         </ul>
       </section>
       <section>

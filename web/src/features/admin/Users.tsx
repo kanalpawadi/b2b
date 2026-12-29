@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowLeft, Ban, Check, ChevronRight, MailPlus, Phone, ShieldCheck, Trash2, Users as UsersIcon, X } from 'lucide-react';
+import { ArrowLeft, Ban, Check, ChevronRight, MailPlus, Pencil, Phone, ShieldCheck, Trash2, Users as UsersIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdminInvites, useCancelInvite, useDeleteAccount, useDirectory, useDirectoryEntry, useInviteAdmin, useOrders, useSetAccountStatus } from '../../lib/queries';
 import { friendlyError } from '../../lib/supabase';
@@ -10,6 +10,7 @@ import type { DirectoryEntry } from '../../lib/types';
 import { AccountPill, Avatar, Button, Card, Confirm, Empty, Field, Input, OrderPill, PageHeader, Segmented, Skeleton } from '../../components/ui';
 import { listChild, listParent, Page } from '../../components/motion';
 import { useMe } from '../auth/AuthProvider';
+import { ShopSheet } from './ShopSheet';
 
 type Tab = 'retailers' | 'admins' | 'pending';
 
@@ -144,6 +145,7 @@ export function UserDetail() {
   const [confirm, setConfirm] = useState<'block' | 'unblock' | 'approve' | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState('');
+  const [editing, setEditing] = useState(false);
 
   if (user.isPending) return <Skeleton className="h-64" />;
   if (!user.data) return <Empty icon={<UsersIcon className="size-7" />} title="Not found" body="This account may have been deleted." />;
@@ -191,8 +193,9 @@ export function UserDetail() {
             <Row k="Joined" v={dateOnly(u.created_at)} />
             {u.role === 'retailer' && <Row k="Ordered" v={`${num(Number(u.packs_ordered))} packs · ${num(Number(u.pieces_ordered))} pcs · ${u.order_count} orders`} />}
           </dl>
+          {u.role === 'retailer' && u.shop_name && <Button variant="outline" className="mt-5 w-full" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>Edit shop details</Button>}
           {canManage && (
-            <div className="mt-6 flex gap-2">
+            <div className="mt-3 flex gap-2">
               {u.status === 'pending' && <Button className="flex-1" icon={<ShieldCheck className="size-4" />} onClick={() => setConfirm('approve')}>Approve admin</Button>}
               {u.status === 'active' && <Button variant="outline" className="flex-1 hover:!border-madder hover:!text-madder" icon={<Ban className="size-4" />} onClick={() => setConfirm('block')}>Pause account</Button>}
               {u.status === 'blocked' && <Button className="flex-1" icon={<Check className="size-4" />} onClick={() => setConfirm('unblock')}>Restore account</Button>}
@@ -230,6 +233,8 @@ export function UserDetail() {
           </div>
         )}
       </div>
+
+      {editing && <ShopSheet shop={u} onClose={() => setEditing(false)} onSaved={() => user.refetch()} />}
 
       <Confirm open={!!confirm} onClose={() => setConfirm(null)} onConfirm={run} loading={setStatus.isPending}
         tone={confirm === 'block' ? 'danger' : 'primary'}

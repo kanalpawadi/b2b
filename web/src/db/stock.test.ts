@@ -303,8 +303,10 @@ describe('the pending and master lists', () => {
     const id = await save({ p_shop_name: 'Phone Shop', p_note: 'Called on Monday' });
     expect((await o.level(M!))!.setAside).toBe(0);
     expect(await master(M!)).toMatchObject({ shops: 1, pending: 4 });
-    const order = await o.rpc<{ id: string; note: string }>(o.admin, 'pending_entries_to_order', { p_ids: [id] });
-    expect(order.note).toBe('Called on Monday');
+    const order = await o.rpc<{ id: string; note: string | null }>(o.admin, 'pending_entries_to_order', { p_ids: [id] });
+    // A shop can read its order's note, so the office's note goes on the line instead.
+    expect(order.note).toBeNull();
+    expect((await o.line(order.id)).note).toBe('Called on Monday');
     expect((await o.line(order.id)).set_aside).toBe(4);
     expect(await master(M!)).toBeUndefined();
     const office = await save({});

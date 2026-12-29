@@ -13,11 +13,11 @@ function key(s: string): [number, number, number, string] {
   return [2, 0, 0, s.toLowerCase()];
 }
 
-export function sortSizes(sizes: string[]): string[] {
-  return [...sizes].sort((a, b) => {
-    const x = key(a);
-    const y = key(b);
-    for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] as number) - (y[i] as number);
-    return x[3].localeCompare(y[3]);
-  });
+export function compareSizes(a: string, b: string): number {
+  const x = key(a);
+  const y = key(b);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return (x[i] as number) - (y[i] as number);
+  return x[3].localeCompare(y[3]);
 }
+
+export const sortSizes = (sizes: string[]): string[] => [...sizes].sort(compareSizes);

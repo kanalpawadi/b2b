@@ -1,10 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { Bell, Building2, ClipboardList, LayoutDashboard, Users as UsersIcon } from 'lucide-react';
 import { isConfigured } from './lib/supabase';
 import { useAuth } from './features/auth/AuthProvider';
 import { AdminJoin, AuthConfirm, ForgotPassword, Onboarding, Register, ResetPassword, SignIn, StaffRequest, wantsStaffAccess } from './features/auth/AuthScreens';
 import { AwaitingApproval, Blocked, ProfileMissing, SetupNeeded } from './features/auth/GateScreens';
-import { AdminShell, RetailerShell, type NavItem } from './components/Shell';
+import { RetailerShell } from './components/Shell';
 import { FullScreenLoader } from './components/ui';
 import { Landing } from './features/landing/Landing';
 import { RetailerHome } from './features/catalogue/Home';
@@ -15,19 +15,9 @@ import { Cart } from './features/cart/Cart';
 import { OrderDetail, OrderList } from './features/orders/Orders';
 import { Alerts } from './features/notifications/Alerts';
 import { Account } from './features/account/Account';
-import { Dashboard } from './features/admin/Dashboard';
-import { AddCompany, CompanyDetail, CompanyList } from './features/admin/Companies';
-import { ProductFormPage } from './features/admin/ProductForm';
-import { Trades } from './features/admin/Trades';
-import { UserDetail, Users } from './features/admin/Users';
 
-const adminNav: NavItem[] = [
-  { to: '/admin', label: 'Today', icon: <LayoutDashboard className="size-5" />, end: true },
-  { to: '/admin/orders', label: 'Orders', icon: <ClipboardList className="size-5" /> },
-  { to: '/admin/companies', label: 'Companies', icon: <Building2 className="size-5" /> },
-  { to: '/admin/users', label: 'People', icon: <UsersIcon className="size-5" /> },
-  { to: '/admin/alerts', label: 'Alerts', icon: <Bell className="size-5" /> },
-];
+// The office's pages are a separate download: retailers never fetch them.
+const AdminApp = lazy(() => import('./features/admin/AdminApp'));
 
 export function App() {
   const { session, profile, loading } = useAuth();
@@ -73,24 +63,7 @@ export function App() {
         <Route path="*" element={<Onboarding />} />
       ) : profile.role === 'admin' ? (
         <>
-          <Route path="/admin" element={<AdminShell items={adminNav} />}>
-            <Route index element={<Dashboard />} />
-            <Route path="orders" element={<OrderList admin />} />
-            <Route path="orders/:id" element={<OrderDetail admin />} />
-            <Route path="companies" element={<CompanyList />} />
-            <Route path="companies/new" element={<AddCompany />} />
-            <Route path="companies/:companyId" element={<CompanyDetail />} />
-            <Route path="companies/:companyId/products/new" element={<ProductFormPage />} />
-            <Route path="companies/:companyId/products/:productId" element={<ProductFormPage />} />
-            <Route path="trades" element={<Trades />} />
-            {/* Old bookmarks */}
-            <Route path="catalogue" element={<Navigate to="/admin/companies" replace />} />
-            <Route path="masters" element={<Navigate to="/admin/trades" replace />} />
-            <Route path="users" element={<Users />} />
-            <Route path="users/:id" element={<UserDetail />} />
-            <Route path="alerts" element={<Alerts admin />} />
-            <Route path="account" element={<Account />} />
-          </Route>
+          <Route path="/admin/*" element={<Suspense fallback={<FullScreenLoader />}><AdminApp /></Suspense>} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </>
       ) : (

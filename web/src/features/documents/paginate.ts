@@ -1,6 +1,6 @@
-/** Heights in CSS px of the parts of a bill, measured before it is split into pages. */
-export interface BillHeights {
-  /** Letterhead and party details: first page only. */
+/** Heights in CSS px of the parts of a document, measured before it is split into pages. */
+export interface PartHeights {
+  /** Letterhead and details: first page only. */
   top: number;
   /** The table's heading row, repeated on every page that has rows. */
   head: number;
@@ -11,7 +11,7 @@ export interface BillHeights {
   closing: number;
 }
 
-export interface BillPage {
+export interface PageSlice {
   from: number;
   /** One past the last row on this page. */
   to: number;
@@ -20,9 +20,9 @@ export interface BillPage {
   closing: boolean;
 }
 
-/** Splits a bill into pages without ever cutting a row in half. `room` is the space inside the margins. */
-export function paginate(h: BillHeights, room: number): BillPage[] {
-  const pages: BillPage[] = [];
+/** Splits a document into pages without ever cutting a row in half. `room` is the space inside the margins. */
+export function paginate(h: PartHeights, room: number): PageSlice[] {
+  const pages: PageSlice[] = [];
   let from = 0;
   let used = h.top + h.head;
   const last = h.rows.length - 1;

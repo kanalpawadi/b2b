@@ -68,16 +68,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` }, () => {
         qc.invalidateQueries({ queryKey: ['notifications'] });
         qc.invalidateQueries({ queryKey: ['me'] });
+        qc.invalidateQueries({ queryKey: ['stock'] }); // a low-stock alert
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, () => {
         qc.invalidateQueries({ queryKey: ['announcements'] });
         qc.invalidateQueries({ queryKey: ['companies'] });
         qc.invalidateQueries({ queryKey: ['company-trades'] });
+        qc.invalidateQueries({ queryKey: ['catalogue'] });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
         qc.invalidateQueries({ queryKey: ['orders'] });
         qc.invalidateQueries({ queryKey: ['order'] });
         qc.invalidateQueries({ queryKey: ['dashboard'] });
+        // Only an admin's pages have these; an order changes what is free and what is pending.
+        qc.invalidateQueries({ queryKey: ['stock'] });
+        qc.invalidateQueries({ queryKey: ['pending'] });
       })
       .subscribe();
     return () => {
