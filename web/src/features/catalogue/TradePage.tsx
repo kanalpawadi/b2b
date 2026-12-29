@@ -24,7 +24,7 @@ export function TradePage() {
   const products = useProducts({ companyId, tradeId }, { enabled: Boolean(companyId && tradeId) });
 
   const list = products.data ?? [];
-  const tradeName = list[0]?.trade?.name ?? 'Trade';
+  const tradeName = list[0]?.trade?.name ?? 'Category';
   const c = company.data;
 
   // Arriving from an update ("New from …") scrolls to that design.
@@ -46,7 +46,7 @@ export function TradePage() {
       <Page>
         <Breadcrumbs back={back} items={crumbs} />
         <Empty icon={<PackageOpen className="size-7" />}
-          title={products.isError ? 'Couldn’t load this trade' : 'Nothing here right now'}
+          title={products.isError ? 'Couldn’t load this category' : 'Nothing here right now'}
           body={products.isError ? 'Check your connection and try again.' : 'These designs are no longer available.'}
           action={products.isError ? <Button variant="outline" onClick={() => products.refetch()}>Retry</Button> : <Link to={back}><Button variant="outline">Back to {c?.name ?? 'companies'}</Button></Link>} />
       </Page>

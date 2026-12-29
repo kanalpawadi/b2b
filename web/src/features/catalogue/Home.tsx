@@ -71,7 +71,7 @@ export function RetailerHome() {
               Pick a <em className="text-marigold">company</em> to start.
             </h1>
             <p className="mt-1.5 text-[12.5px] text-paper/70 sm:hidden">Innerwear &amp; nightwear · wholesale</p>
-            <p className="mt-2 hidden max-w-lg text-sm text-paper/70 sm:block">{BRAND.name} · ladies’ &amp; gents’ innerwear and nightwear since 2000.</p>
+            <p className="mt-2 hidden text-sm text-balance text-paper/70 sm:block">{BRAND.name} · ladies’ &amp; gents’ innerwear and nightwear since 2000.</p>
           </div>
           <Link to="/about" className="hidden sm:block">
             <Button variant="accent" size="sm">About us <ArrowRight className="size-4" /></Button>
@@ -109,7 +109,7 @@ export function RetailerHome() {
                   </motion.div>
                   <p className="mt-3 line-clamp-2 font-display text-[17px] leading-snug font-medium break-words group-hover:text-indigo">{c.name}</p>
                   <p className="text-xs text-ink-mute">
-                    {n ? `${n.trades} trade${n.trades === 1 ? '' : 's'} · ${n.products} design${n.products === 1 ? '' : 's'}` : 'Coming soon'}
+                    {n ? `${n.trades} ${n.trades === 1 ? 'category' : 'categories'} · ${n.products} design${n.products === 1 ? '' : 's'}` : 'Coming soon'}
                   </p>
                 </Link>
               </motion.li>
@@ -170,9 +170,9 @@ function Updates() {
               <p className="mt-auto pt-3 text-xs text-ink-mute" title={relative(a.publish_at)}>{dateTime(a.publish_at)}</p>
             </>
           );
-          const cls = 'flex h-full w-[260px] flex-col rounded-2xl border border-line bg-card p-4 transition';
+          const cls = 'flex h-full w-[260px] flex-col sm:w-full rounded-2xl border border-line bg-card p-4 transition';
           return (
-            <motion.li key={a.id} variants={listChild} className="shrink-0 snap-start">
+            <motion.li key={a.id} variants={listChild} className="shrink-0 snap-start sm:min-w-[260px] sm:max-w-[420px] sm:flex-1">
               {to ? <Link to={to} className={`${cls} hover:border-indigo hover:shadow-[var(--shadow-lift)]`}>{body}</Link> : <div className={cls}>{body}</div>}
             </motion.li>
           );

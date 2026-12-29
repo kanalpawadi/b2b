@@ -75,11 +75,11 @@ export function Alerts({ admin }: { admin?: boolean }) {
         <motion.ul variants={listParent} initial="hidden" animate="show" className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-card">
           {list.data.map((n) => (
             <motion.li key={n.id} variants={listChild}>
-              <button onClick={() => open(n)} className="flex w-full items-start gap-4 p-4 text-left transition hover:bg-paper/60">
+              <button onClick={() => open(n)} className={clsx('flex w-full items-start gap-3 p-4 text-left transition sm:gap-4 sm:px-5', n.read_at ? 'hover:bg-paper/60' : 'bg-marigold-100/35 hover:bg-marigold-100/60')}>
                 <AlertIcon kind={n.kind} />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">{n.title}</span>
-                  <span className="block text-sm text-ink-soft">{n.body}</span>
+                  <span className={clsx('block leading-snug', n.read_at ? 'font-semibold' : 'font-bold')}>{n.title}</span>
+                  <span className="mt-0.5 block text-sm text-ink-soft">{n.body}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs text-ink-mute" title={dateTime(n.created_at)}>
                   {relative(n.created_at)}

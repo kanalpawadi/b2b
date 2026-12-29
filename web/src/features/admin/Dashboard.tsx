@@ -24,11 +24,11 @@ function Stat({ label, value, format, tone, to, onOpen }: {
       'relative h-full overflow-hidden rounded-[var(--radius-card)] border p-5 text-left',
       tone === 'dark' ? 'weave grain border-indigo text-paper' : tone === 'accent' ? 'border-marigold bg-marigold text-indigo' : 'border-line bg-card',
     )}>
-      <p className={clsx('relative text-[11px] font-semibold tracking-[0.14em] uppercase', tone === 'dark' ? 'text-paper/60' : tone === 'accent' ? 'text-indigo/70' : 'text-ink-mute')}>{label}</p>
+      <p className={clsx('relative text-[11px] font-semibold tracking-[0.14em] uppercase', tone === 'dark' ? 'text-paper/60' : tone === 'accent' ? 'text-indigo/85' : 'text-ink-mute')}>{label}</p>
       {onOpen ? (
         // The figure stays hidden until the card is opened.
-        <p className="relative mt-3 flex items-center gap-2 font-display text-[22px] leading-[38px] font-medium">
-          <span className={clsx('grid size-9 place-items-center rounded-full transition-transform group-hover:scale-110', tone === 'dark' ? 'bg-paper/15' : 'bg-indigo-100 text-indigo')}><Eye className="size-4" /></span>
+        <p className="relative mt-3 flex items-center gap-2 font-display text-[17px] leading-[38px] font-medium whitespace-nowrap sm:text-[22px]">
+          <span className={clsx('grid size-8 shrink-0 place-items-center rounded-full transition-transform group-hover:scale-110 sm:size-9', tone === 'dark' ? 'bg-paper/15' : 'bg-indigo-100 text-indigo')}><Eye className="size-4" /></span>
           Tap to view
         </p>
       ) : (
@@ -317,12 +317,12 @@ export function Dashboard() {
         </motion.div>
       )}
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <RecentAlerts />
         <RetailerUpdates />
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         {s ? <DailyChart daily={s.daily} /> : <Skeleton className="h-72" />}
 
         <ProductSummary />

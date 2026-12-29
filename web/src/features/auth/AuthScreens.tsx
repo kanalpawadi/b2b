@@ -209,7 +209,7 @@ function SignUpForm({ staff }: { staff?: boolean }) {
           <Field label="Your name" htmlFor="full_name" error={errors.full_name}>
             <Input id="full_name" autoComplete="name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} invalid={!!errors.full_name} />
           </Field>
-          <Field label="Email" htmlFor="email" error={errors.email} hint={staff ? 'Use your work email.' : 'Order updates and receipts go here.'}>
+          <Field label="Email" htmlFor="email" error={errors.email} hint={staff ? 'Use your work email.' : 'You’ll sign in with this.'}>
             <Input id="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
           </Field>
           <Field label="Create a password" htmlFor="password" error={errors.password} hint="At least 8 characters.">
@@ -471,7 +471,7 @@ export function Onboarding() {
       <form onSubmit={submit} className="space-y-5" noValidate>
         <div className="flex items-center gap-3 rounded-2xl border border-line bg-card p-4">
           <span className="grid size-10 place-items-center rounded-xl bg-indigo-100 text-indigo"><Store className="size-5" /></span>
-          <p className="text-[13.5px] text-ink-soft">These appear on your orders and invoices, so please use your registered business details.</p>
+          <p className="text-[13.5px] text-ink-soft">These appear on your orders, so please use your registered business details.</p>
         </div>
         <Field label="Your name" htmlFor="full_name" error={errors.full_name}>
           <Input id="full_name" autoComplete="name" value={form.full_name} onChange={set('full_name')} invalid={!!errors.full_name} />

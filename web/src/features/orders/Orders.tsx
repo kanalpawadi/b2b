@@ -12,7 +12,7 @@ import { Button, Card, Confirm, Empty, Field, Input, OrderPill, PageHeader, Segm
 import { listChild, listParent, Page } from '../../components/motion';
 import { ProductImage } from '../catalogue/Swatch';
 import { useMe } from '../auth/AuthProvider';
-import { InvoiceButton } from './InvoiceButton';
+import { BillButtons } from './bill/BillButtons';
 
 type Filter = OrderStatus | 'all';
 
@@ -115,7 +115,7 @@ export function OrderDetail({ admin }: { admin?: boolean }) {
       </button>
       <PageHeader eyebrow={dateTime(o.created_at)} title={<>Order <span className="text-indigo">#{o.order_number}</span></>}>
         <OrderPill status={o.status} />
-        <InvoiceButton orderId={o.id} size="sm" />
+        {admin && <BillButtons orderId={o.id} />}
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">

@@ -14,7 +14,7 @@ import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { CompanyLogo } from '../../components/CompanyLogo';
 import { TagInput } from '../../components/TagInput';
 import { ProductImage } from '../catalogue/Swatch';
-import type { ProductWithRefs } from '../../lib/types';
+import type { ProductForEdit } from '../../lib/types';
 
 const NEW_TRADE = '__new__';
 const MAX_IMAGES = 8;
@@ -42,7 +42,7 @@ export function ProductFormPage() {
   return <ProductForm key={productId ?? 'new'} companyId={company.data.id} companyName={company.data.name} companyLogo={company.data.logo_path} product={product.data ?? null} />;
 }
 
-function ProductForm({ companyId, companyName, companyLogo, product }: { companyId: string; companyName: string; companyLogo: string | null; product: ProductWithRefs | null }) {
+function ProductForm({ companyId, companyName, companyLogo, product }: { companyId: string; companyName: string; companyLogo: string | null; product: ProductForEdit | null }) {
   const navigate = useNavigate();
   const trades = useTrades();
   const save = useSaveProduct();

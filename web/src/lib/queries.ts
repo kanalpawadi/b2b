@@ -3,7 +3,7 @@ import { supabase } from './supabase';
 import { removeCompanyLogo, removeProductImages } from './images';
 import type {
   AdminInvite, Announcement, BreakdownRow, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
-  Product, ProductWithRefs, Trade,
+  Product, ProductForEdit, ProductWithRefs, Trade,
 } from './types';
 
 async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
@@ -12,8 +12,9 @@ async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Pro
   return data as T;
 }
 
-// Columns listed on purpose: the rate (price_per_piece) isn't readable by any browser.
-const PRODUCT_SELECT = 'id, company_id, trade_id, name, sku, description, mrp, image_paths, sizes, colours, pack_of, is_active, created_at, updated_at, company:companies(id,name,logo_path), trade:trades(id,name), packs:product_packs(*)';
+// Columns listed on purpose: no browser can read the rate (price_per_piece) or the MRP.
+// Admins get one product's MRP from product_mrp().
+const PRODUCT_SELECT = 'id, company_id, trade_id, name, sku, description, image_paths, sizes, colours, pack_of, is_active, created_at, updated_at, company:companies(id,name,logo_path), trade:trades(id,name), packs:product_packs(*)';
 
 function sortPacks(p: ProductWithRefs): ProductWithRefs {
   return { ...p, packs: [...p.packs].sort((a, b) => a.sort_order - b.sort_order) };
@@ -155,11 +156,18 @@ export function useProducts(f: ProductFilters, opts: { enabled?: boolean } = {})
   });
 }
 
+/** One product with its MRP, for the admin form. Retailers can't call product_mrp(). */
 export function useProduct(id: string | undefined) {
   return useQuery({
     queryKey: ['product', id],
     enabled: Boolean(id),
-    queryFn: async () => sortPacks(await unwrap<ProductWithRefs>(supabase.from('products').select(PRODUCT_SELECT).eq('id', id!).single())),
+    queryFn: async (): Promise<ProductForEdit> => {
+      const [product, mrp] = await Promise.all([
+        unwrap<ProductWithRefs>(supabase.from('products').select(PRODUCT_SELECT).eq('id', id!).single()),
+        unwrap<number | null>(supabase.rpc('product_mrp', { p_id: id! })),
+      ]);
+      return { ...sortPacks(product), mrp };
+    },
   });
 }
 

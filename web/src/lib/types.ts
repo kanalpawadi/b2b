@@ -89,7 +89,6 @@ export interface Product {
   name: string;
   sku: string | null;
   description: string | null;
-  mrp: number | null;
   /** Storage paths of uploaded photos, or full http(s) image URLs. */
   image_paths: string[];
   sizes: string[];
@@ -105,6 +104,11 @@ export interface ProductWithRefs extends Product {
   company: Pick<Company, 'id' | 'name' | 'logo_path'> | null;
   trade: Pick<Trade, 'id' | 'name'> | null;
   packs: Pack[];
+}
+
+/** A product as the admin form edits it. MRP never travels with the catalogue. */
+export interface ProductForEdit extends ProductWithRefs {
+  mrp: number | null;
 }
 
 export interface Order {

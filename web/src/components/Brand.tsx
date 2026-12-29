@@ -23,7 +23,7 @@ export function Wordmark({ className, light }: { className?: string; light?: boo
   return (
     <span className={clsx('flex items-center gap-2.5', className)} aria-label={BRAND.name}>
       <Mark onDark={light} className={light ? 'h-8' : 'h-10'} />
-      <span className="leading-none">
+      <span className="leading-none whitespace-nowrap">
         <span className={clsx('block font-display text-[19px] font-semibold tracking-tight', light ? 'text-paper' : 'text-ink')}>{BRAND.short}</span>
         <span className={clsx('mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.2em]', light ? 'text-paper/60' : 'text-ink-mute')}>Corporation</span>
       </span>

@@ -30,7 +30,8 @@ function useUnread() {
   return data?.filter((n) => !n.read_at).length ?? 0;
 }
 
-function Badge({ n }: { n: number }) {
+/** A count on an icon's corner; `inline` puts it after a word instead, so it never covers the word. */
+function Badge({ n, inline }: { n: number; inline?: boolean }) {
   return (
     <AnimatePresence>
       {n > 0 && (
@@ -40,7 +41,7 @@ function Badge({ n }: { n: number }) {
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.4, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 600, damping: 22 }}
-          className="tabular absolute -top-1 -right-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-madder px-1 text-[10.5px] font-bold text-white ring-2 ring-paper"
+          className={clsx('tabular grid h-[18px] min-w-[18px] place-items-center rounded-full bg-madder px-1 text-[10.5px] font-bold text-white', !inline && 'absolute -top-1 -right-1.5 ring-2 ring-paper')}
         >
           {n > 99 ? '99+' : n}
         </motion.span>
@@ -114,7 +115,7 @@ export function RetailerShell() {
     <div className="min-h-dvh pb-28 lg:pb-12">
       <UpdatePopup />
       <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6">
           <NavLink to="/"><Wordmark /></NavLink>
           <nav className="hidden items-center gap-1 lg:flex">
             {items.map((it) => (
@@ -123,9 +124,9 @@ export function RetailerShell() {
                   const isActive = lit(it, exact, pathname);
                   return (
                   <>
-                    <span className={clsx('relative transition-colors', isActive ? 'text-ink' : 'text-ink-mute hover:text-ink-soft')}>
+                    <span className={clsx('relative flex items-center gap-1.5 transition-colors', isActive ? 'text-ink' : 'text-ink-mute hover:text-ink')}>
                       {it.label}
-                      <Badge n={it.badge ?? 0} />
+                      <Badge n={it.badge ?? 0} inline />
                     </span>
                     {isActive && <motion.span layoutId="top-underline" className="absolute inset-x-4 -bottom-[13px] h-[3px] rounded-full bg-marigold" />}
                   </>
@@ -138,10 +139,11 @@ export function RetailerShell() {
           <motion.button
             onClick={() => navigate('/cart')}
             whileTap={{ scale: 0.95 }}
+            aria-label={`Cart, ${packs} pack${packs === 1 ? '' : 's'}`}
             className="relative flex h-11 items-center gap-2.5 rounded-full bg-indigo pr-4 pl-3 text-paper"
           >
             <ShoppingBag className="size-[18px]" />
-            <span className="text-sm font-semibold">Cart</span>
+            <span className="hidden text-sm font-semibold sm:inline">Cart</span>
             <AnimatePresence mode="popLayout">
               <motion.span
                 key={packs}

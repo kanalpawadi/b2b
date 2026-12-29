@@ -1,5 +1,5 @@
 // After a deploy, a tab that was already open still points at the previous
-// build's file names. Loading a lazily-loaded part (the invoice, the PDF
+// build's file names. Loading a lazily-loaded part (the bill, the PDF
 // libraries) then fails. The fix is to load the new version once.
 
 const KEY = 'msc.reloaded-for-update';

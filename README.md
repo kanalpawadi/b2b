@@ -23,24 +23,23 @@ web/
 shop details once (shop name, mobile, GSTIN, area, city and state), and ordering
 stays locked until they do. They browse the catalogue, add **packs** (for
 example 2 packs of size M, 6 pieces each) to a cart that is saved per user, and
-place orders. Each order comes with a PDF invoice (downloaded automatically
-after placing it, and again any time from the order page). They can then
-track and cancel open orders, read alerts, edit their details and delete their
-account.
+place orders. They can then track and cancel open orders, read alerts, edit
+their details and delete their account. They never see a bill, an invoice or
+an MRP.
 
 The catalogue is browsed **company first**: the home page shows the active
 companies (each with its uploaded logo) and a feed of latest updates, a company
-page lists its trades with a search box, and a trade page shows every design in
-it (photos, colours, sizes, pack size) with ordering right there:
+page lists its categories with a search box, and a category page shows every
+design in it (photos, colours, sizes, pack size) with ordering right there:
 each size is sold in packs of the product's "pack of" count. There is also an
 About Us page.
 
 **Admins** get:
-- a dashboard: open orders, today's orders, this month's value, a 14-day chart and best sellers
-- an order board where they complete or cancel orders
+- a dashboard: open orders, today's orders, this month's packs, active retailers, a 14-day chart and a product summary by company
+- an order board where they complete, cancel or delete orders, and download each order's bill as **PDF or Excel**
 - company management: add a company (name + logo upload), open it to see its products, add or edit
-  products (name, trade, colours, any sizes, image URLs or uploads, pack of), hide or show a company
-- alerts on the dashboard when companies or products are added, and a box to post updates to every retailer's home page
+  products (name, category, MRP, colours, sizes, image URLs or uploads, pack of), hide or show a company
+- alerts on the dashboard when companies or products are added, and a box to post updates to every retailer's home page, now or at a set time
 - people management: retailer history, pausing and restoring accounts, deleting a paused account, approving admins
 - live alerts
 
@@ -49,7 +48,7 @@ desktop, the small dot at the top right) to reveal it, then use **Request admin 
 retailer account. Someone who signed up as a retailer by mistake can tap
 "I'm staff, not a retailer" on the shop-details screen instead. The first person
 to do this becomes the **owner** automatically, and every later admin waits for
-the owner's approval.
+any active admin's approval.
 
 ## How the rules are enforced
 
@@ -67,11 +66,12 @@ the owner's approval.
 | Updates | Adding a company or product posts one `announcements` row (and alerts admins) from a trigger, so a failed save never announces |
 | Photos & logos | Re-encoded to WebP in the browser (which strips EXIF/GPS); buckets `product-images` (5 MB) and `company-logos` (2 MB) accept only images, and only admins can write |
 | Stock | Not tracked. The app is a catalogue plus ordering |
-| Prices | None anywhere: products have no rate or MRP, orders store packs and pieces only, and no browser can read prices stored before this change (column privileges) |
-| Super admin | The owner (`is_owner`) is the super admin: only they approve or add admins (`invite_admin()`; invited emails become admins on sign-up) |
+| Prices | No selling prices: orders store packs and pieces only, and no browser can read the old rate column (column privileges) |
+| MRP | Kept on each product for the office only. No browser can read the column; the admin product form gets it from `product_mrp()`, which refuses anyone who isn't an admin |
+| Super admin | The owner (`is_owner`) is the super admin: only they pause, restore or delete another admin. Any active admin can approve or add admins (`invite_admin()`; invited emails become admins on sign-up) |
 | Browser security | `web/vercel.json` sets a Content-Security-Policy, HSTS, no framing, no MIME sniffing |
 | Deleting accounts | `admin_delete_account()`: only a paused account, never the owner, admins only by the owner; orders are kept with their shop snapshot |
-| Invoices | Built in the browser from the order (HTML → PDF with jsPDF): one row per design with its sizes as columns, packs and total quantity; no amounts |
+| Bills | Admins only, from the order page. Built in the browser from the order (`web/src/features/orders/bill/`): PDF by jsPDF, Excel by `write-excel-file`. One row per design with its sizes as columns, packs and total quantity; no amounts. The MSC logo sits behind every page |
 
 ## Setup
 
@@ -89,7 +89,15 @@ the owner's approval.
      `20261102000000_init.sql`, then `20261103000000_google_sign_in.sql`, then
      `20261104000000_company_navigation.sql`, then `20261105000000_admin_delete_account.sql`, then
      `20261106000000_orders_without_prices.sql`, then `20261107000000_no_mrp.sql`, then
-     `20261108000000_super_admin.sql`.
+     `20261108000000_super_admin.sql`, then `20261109000000_category_sizes.sql`, then
+     `20261110000000_admins_add_admins.sql`, then `20261111000000_categories.sql`, then
+     `20261112000000_delete_data.sql`, then `20261113000000_scheduled_updates.sql`, then
+     `20261229000000_mrp_for_admins.sql`, then `20261229000100_mrp_private.sql`.
+
+**Updating a site that is already live** to the version that hides MRP: run
+`20261229000000_mrp_for_admins.sql`, deploy the new website, and only then run
+`20261229000100_mrp_private.sql`. In any other order the catalogue or the
+product form stops loading. A tab left open on the old version needs a refresh.
 
 ### 2. Email sign-in
 In **Authentication → Sign In / Providers → Email**, keep **Email** on.
@@ -135,11 +143,13 @@ npm run dev
 ```
 Open http://localhost:5173, register the first admin through the hidden staff
 link (that person becomes the **super admin**), then add your companies (with
-logos) under **Companies** and their products. The super admin adds more admins
+logos) under **Companies** and their products. Any admin can add more admins
 under **People → Admins → Add an admin**.
-Trades can be created while adding a product, and renamed under `/admin/trades`.
+Categories can be created while adding a product, and renamed under `/admin/trades`.
 
 ### Checks
+`npm test` also runs the files in `supabase/migrations/` against an in-memory
+Postgres (PGlite) and checks the MRP rule as a retailer and as an admin.
 ```bash
 npm run typecheck
 ```
@@ -158,7 +168,7 @@ Also add the deployed URL to **Authentication → URL Configuration**.
 
 ## Not built yet
 - **TallyPrime sync.** Planned as an Edge Function or worker that reads completed orders.
-- **Email alerts to the owner** for admin requests. The owner gets an in-app alert today; sending an email needs an Edge Function.
+- **Email alerts** for admin requests. Every active admin gets an in-app alert today; sending an email needs an Edge Function.
 - **Clean-up of abandoned sign-ups** (accounts that never confirmed their email or entered shop details). This is a small `pg_cron` job.
-- **Database tests** (pgTAP) for the RLS policies and RPCs, and a CI workflow.
+- **More database tests** for the RLS policies and RPCs (only the MRP rule is covered so far, in `web/src/db/`), and a CI workflow.
 - **Dark mode.**

@@ -50,14 +50,14 @@ export function CompanyPage() {
         <div className="min-w-0">
           <p className="label-caps">Company</p>
           <h1 className="mt-1 text-[30px] leading-tight font-medium sm:text-[44px]">{c.name}</h1>
-          {trades.data && <p className="text-sm text-ink-mute">{trades.data.length} trade{trades.data.length === 1 ? '' : 's'}</p>}
+          {trades.data && <p className="text-sm text-ink-mute">{trades.data.length} {trades.data.length === 1 ? 'category' : 'categories'}</p>}
         </div>
       </header>
 
       <div className="sticky top-16 z-20 -mx-4 mb-6 bg-paper/90 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
         <label className="flex h-12 items-center gap-2.5 rounded-full border border-line bg-card px-4 transition focus-within:border-indigo focus-within:ring-4 focus-within:ring-indigo/10">
           <Search className="size-[18px] text-ink-mute" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${c.name}’s trades`} aria-label="Search trades" className="h-full w-full bg-transparent text-[15px] focus:outline-none" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search in ${c.name}`} aria-label="Search categories and designs" className="h-full w-full bg-transparent text-[15px] focus:outline-none" />
           {search && <button onClick={() => setSearch('')} aria-label="Clear search"><X className="size-4 text-ink-mute" /></button>}
         </label>
       </div>
@@ -67,21 +67,21 @@ export function CompanyPage() {
           {Array.from({ length: 8 }).map((_, i) => <div key={i} className="space-y-3"><Skeleton className="aspect-[4/5] rounded-2xl" /><Skeleton className="h-5 w-2/3" /></div>)}
         </div>
       ) : trades.isError ? (
-        <Empty icon={<PackageOpen className="size-7" />} title="Couldn’t load trades" body="Check your connection and try again." action={<Button variant="outline" onClick={() => trades.refetch()}>Retry</Button>} />
+        <Empty icon={<PackageOpen className="size-7" />} title="Couldn’t load the categories" body="Check your connection and try again." action={<Button variant="outline" onClick={() => trades.refetch()}>Retry</Button>} />
       ) : !trades.data.length ? (
-        <Empty icon={<PackageOpen className="size-7" />} title="No trades available yet" body={`${c.name}’s designs will appear here as soon as they’re added.`} action={<Link to="/"><Button variant="outline">Other companies</Button></Link>} />
+        <Empty icon={<PackageOpen className="size-7" />} title="Nothing here yet" body={`${c.name}’s designs will appear here as soon as they’re added.`} action={<Link to="/"><Button variant="outline">Other companies</Button></Link>} />
       ) : !rows.length ? (
-        <Empty icon={<Search className="size-7" />} title="No trades found" body={`Nothing in ${c.name} matches “${search.trim()}”.`} action={<Button variant="outline" onClick={() => setSearch('')}>Clear search</Button>} />
+        <Empty icon={<Search className="size-7" />} title="Nothing found" body={`Nothing in ${c.name} matches “${search.trim()}”.`} action={<Button variant="outline" onClick={() => setSearch('')}>Clear search</Button>} />
       ) : (
         <motion.ul key={term} variants={listParent} initial="hidden" animate="show" className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
           {rows.map((t) => (
             <motion.li key={t.trade_id} variants={listChild}>
               <Link to={`/companies/${c.id}/trades/${t.trade_id}`} className="group block">
-                <motion.div whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }} className="relative">
+                <motion.div whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }}>
                   <ProductImage path={t.cover_image} name={t.trade_name} className="aspect-[4/5] w-full shadow-[var(--shadow-lift)] transition-shadow group-hover:shadow-[var(--shadow-pop)]" />
-                  <span className="absolute top-3 left-3 rounded-full bg-card/95 px-2.5 py-1 text-[11px] font-bold text-ink">{t.product_count} design{t.product_count === 1 ? '' : 's'}</span>
                 </motion.div>
                 <h3 className="mt-3.5 px-0.5 font-display text-[19px] leading-snug font-medium group-hover:text-indigo">{t.trade_name}</h3>
+                <p className="mt-0.5 px-0.5 text-[13px] text-ink-mute">{t.product_count} design{t.product_count === 1 ? '' : 's'}</p>
               </Link>
             </motion.li>
           ))}

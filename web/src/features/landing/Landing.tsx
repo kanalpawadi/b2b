@@ -196,12 +196,12 @@ function Hero() {
             lots the day they land, order by the pack in every size, and follow each order until it reaches your counter.
           </motion.p>
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.62, ease }}
-            className="mt-9 flex flex-wrap items-center gap-3">
-            <Link to="/register" className="group inline-flex h-14 items-center gap-2 rounded-full bg-indigo pr-6 pl-7 text-[16px] font-semibold text-paper shadow-[inset_0_-2px_0_rgb(0_0_0/.25)] transition hover:bg-indigo-700">
+            className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <Link to="/register" className="group inline-flex h-14 items-center justify-center gap-2 rounded-full bg-indigo pr-6 pl-7 text-[16px] font-semibold text-paper shadow-[inset_0_-2px_0_rgb(0_0_0/.25)] transition hover:bg-indigo-700">
               Open a trade account
               <ArrowRight className="size-4 transition group-hover:translate-x-1" />
             </Link>
-            <Link to="/sign-in" className="inline-flex h-14 items-center rounded-full border border-line-strong bg-card px-7 text-[16px] font-semibold text-ink transition hover:border-indigo hover:text-indigo">
+            <Link to="/sign-in" className="inline-flex h-14 items-center justify-center rounded-full border border-line-strong bg-card px-7 text-[16px] font-semibold text-ink transition hover:border-indigo hover:text-indigo">
               I already have one
             </Link>
           </motion.div>

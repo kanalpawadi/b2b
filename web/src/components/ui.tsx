@@ -96,7 +96,7 @@ export function Field({ label, hint, error, children, htmlFor }: { label: string
 }
 
 const fieldBase =
-  'w-full rounded-xl border border-line bg-card px-3.5 text-[15px] text-ink placeholder:text-ink-mute/70 transition ' +
+  'w-full rounded-xl border border-line bg-card px-3.5 text-[15px] text-ink placeholder:text-ink-mute/85 transition ' +
   'focus:border-indigo focus:outline-none focus:ring-4 focus:ring-indigo/10 disabled:opacity-60';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { prefix?: ReactNode; invalid?: boolean }>(
@@ -120,7 +120,7 @@ export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLText
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select className={clsx(fieldBase, 'h-12 appearance-none bg-[length:16px] bg-[right_14px_center] bg-no-repeat pr-10', className)}
-      style={{ backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23857f70' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>\")" }}
+      style={{ backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236a6455' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>\")" }}
       {...rest}
     >
       {children}

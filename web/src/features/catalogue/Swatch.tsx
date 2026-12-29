@@ -10,7 +10,10 @@ const DYES = [
   ['#4a3b5c', '#6b5885'],
 ];
 
-/** Product photo, or a dyed-cloth swatch when there's no photo yet. */
+/**
+ * Product photo in a stitched frame, or a dyed-cloth swatch when there's no
+ * photo yet. The photo is never cropped: whatever its shape, all of it shows.
+ */
 export function ProductImage({ path, name, className, rounded = 'rounded-2xl' }: { path: string | null | undefined; name: string; className?: string; rounded?: string }) {
   const [failed, setFailed] = useState(false);
   const url = imageUrl(path);
@@ -18,8 +21,10 @@ export function ProductImage({ path, name, className, rounded = 'rounded-2xl' }:
 
   if (url && !failed) {
     return (
-      <div className={clsx('overflow-hidden bg-paper-2', rounded, className)}>
-        <img src={url} alt={name} loading="lazy" onError={() => setFailed(true)} className="size-full object-cover" />
+      <div className={clsx('overflow-hidden border border-line bg-card', rounded, className)}>
+        {/* Multiply lets a white studio background melt into the frame. The padding is on the
+            photo, not the frame: a percentage on the frame would be of whatever it sits in. */}
+        <img src={url} alt={name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="size-full object-contain p-[5%] mix-blend-multiply" />
       </div>
     );
   }
