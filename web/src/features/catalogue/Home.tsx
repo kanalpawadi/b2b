@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowRight, Building2, Megaphone, PackagePlus, Sparkles } from 'lucide-react';
-import { useAnnouncements, useCompanies, useCompanyTrades } from '../../lib/queries';
+import { useAnnouncements, useCatalogue, useCompanies, useCompanyTrades, useTrades } from '../../lib/queries';
 import { dateTime, relative } from '../../lib/format';
-import type { Announcement } from '../../lib/types';
 import { Button, Empty, Skeleton } from '../../components/ui';
 import { listChild, listParent, Page } from '../../components/motion';
 import { BRAND, MSC_LOGO } from '../../components/Brand';
 import { CompanyLogo } from '../../components/CompanyLogo';
+import { CategoryArt } from '../../components/Artwork';
+import { DesignCard } from './Catalogue';
+import { announcementLink, catalogueLink } from './links';
 import { useMe } from '../auth/AuthProvider';
 
 function greeting() {
@@ -37,12 +39,6 @@ function useLastSeen() {
   return { seen, markSeen };
 }
 
-export function announcementLink(a: Announcement): string | null {
-  if (a.company_id && a.trade_id) return `/companies/${a.company_id}/trades/${a.trade_id}${a.product_id ? `?product=${a.product_id}` : ''}`;
-  if (a.company_id) return `/companies/${a.company_id}`;
-  return null;
-}
-
 export function RetailerHome() {
   const me = useMe();
   const companies = useCompanies();
@@ -68,18 +64,19 @@ export function RetailerHome() {
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold tracking-[0.16em] text-paper/60 uppercase">{greeting()}, {me.full_name.split(' ')[0]}</p>
             <h1 className="mt-1.5 text-[26px] leading-[1.05] font-medium sm:text-[44px]">
-              Pick a <em className="text-marigold">company</em> to start.
+              Fill your <em className="text-marigold">shelves.</em>
             </h1>
             <p className="mt-1.5 text-[12.5px] text-paper/70 sm:hidden">Innerwear &amp; nightwear · wholesale</p>
             <p className="mt-2 hidden text-sm text-balance text-paper/70 sm:block">{BRAND.name} · ladies’ &amp; gents’ innerwear and nightwear since 2000.</p>
           </div>
-          <Link to="/about" className="hidden sm:block">
-            <Button variant="accent" size="sm">About us <ArrowRight className="size-4" /></Button>
-          </Link>
+          <Link to="/catalogue" className="hidden shrink-0 sm:block"><Button variant="accent">Browse everything <ArrowRight className="size-4" /></Button></Link>
         </div>
+        <Link to="/catalogue" className="relative mt-5 block sm:hidden"><Button variant="accent" className="w-full">Browse everything <ArrowRight className="size-4" /></Button></Link>
       </section>
 
       <Updates />
+      <Categories />
+      <Popular />
 
       <div className="mb-4 flex items-end justify-between gap-3">
         <div>
@@ -103,7 +100,7 @@ export function RetailerHome() {
             const n = counts.get(c.id);
             return (
               <motion.li key={c.id} variants={listChild}>
-                <Link to={`/companies/${c.id}`} className="group block">
+                <Link to={catalogueLink({ brand: c.id })} className="group block">
                   <motion.div whileHover={{ y: -5 }} transition={{ type: 'spring', stiffness: 400, damping: 26 }}>
                     <CompanyLogo path={c.logo_path} name={c.name} className="aspect-square w-full shadow-[var(--shadow-lift)] transition-shadow group-hover:shadow-[var(--shadow-pop)]" />
                   </motion.div>
@@ -123,6 +120,57 @@ export function RetailerHome() {
         <span className="mt-1 flex items-center justify-between font-display text-lg font-medium">{BRAND.name} <ArrowRight className="size-4" /></span>
       </Link>
     </Page>
+  );
+}
+
+/** Every category with something in it, with its drawing. */
+function Categories() {
+  const trades = useTrades();
+  const counts = useCompanyTrades();
+  const rows = (trades.data ?? [])
+    .map((t) => ({ ...t, designs: (counts.data ?? []).filter((r) => r.trade_id === t.id).reduce((n, r) => n + r.product_count, 0) }))
+    .filter((t) => t.designs > 0);
+  if (!rows.length) return null;
+  return (
+    <section className="mb-10" aria-labelledby="cat-h">
+      <p className="label-caps">Categories</p>
+      <h2 id="cat-h" className="mt-1 mb-4 text-[26px] leading-tight font-medium">Shop by <em className="text-indigo">garment</em></h2>
+      <motion.ul variants={listParent} initial="hidden" animate="show" className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3.5 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:scroll-px-6 sm:px-6">
+        {rows.map((t) => (
+          <motion.li key={t.id} variants={listChild} className="w-[124px] shrink-0 snap-start sm:w-[150px]">
+            <Link to={catalogueLink({ category: t.id })} className="group block">
+              <motion.div whileHover={{ y: -4, rotate: -1 }} transition={{ type: 'spring', stiffness: 400, damping: 22 }}>
+                <CategoryArt category={t} className="aspect-square w-full shadow-[var(--shadow-lift)]" />
+              </motion.div>
+              <p className="mt-2.5 truncate font-display text-[16.5px] font-medium group-hover:text-indigo">{t.name}</p>
+              <p className="text-xs text-ink-mute">{t.designs} design{t.designs === 1 ? '' : 's'}</p>
+            </Link>
+          </motion.li>
+        ))}
+      </motion.ul>
+    </section>
+  );
+}
+
+/** The first few designs of the catalogue's own "Most popular" order. */
+function Popular() {
+  const navigate = useNavigate();
+  const list = useCatalogue({ companyId: null, tradeId: null, search: '', sort: 'popular' });
+  const items = list.data?.pages[0]?.items.slice(0, 4) ?? [];
+  if (items.length < 4) return null;
+  return (
+    <section className="mb-12" aria-labelledby="pop-h">
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div>
+          <p className="label-caps">Popular</p>
+          <h2 id="pop-h" className="mt-1 text-[26px] leading-tight font-medium">What shops <em className="text-indigo">order most</em></h2>
+        </div>
+        <Link to="/catalogue" className="shrink-0 text-sm font-semibold text-indigo hover:underline">See all</Link>
+      </div>
+      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-x-5 lg:grid-cols-4">
+        {items.map((p, i) => <DesignCard key={p.id} p={p} index={i} packs={0} showBrand onOpen={() => navigate(catalogueLink({ product: p.id }))} />)}
+      </ul>
+    </section>
   );
 }
 

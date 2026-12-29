@@ -53,6 +53,8 @@ export interface Trade {
   name: string;
   /** Sizes this category is sold in; products pick from these. */
   sizes: string[];
+  /** The garment drawing an admin chose; null picks one from the name. */
+  artwork: string | null;
   created_at: string;
 }
 
@@ -104,6 +106,14 @@ export interface ProductWithRefs extends Product {
   company: Pick<Company, 'id' | 'name' | 'logo_path'> | null;
   trade: Pick<Trade, 'id' | 'name'> | null;
   packs: Pack[];
+}
+
+export type CatalogueSort = 'popular' | 'newest' | 'az';
+
+/** One page of the catalogue, already filtered and sorted by the database. */
+export interface CataloguePage {
+  total: number;
+  items: ProductWithRefs[];
 }
 
 /** A product as the admin form edits it. MRP never travels with the catalogue. */

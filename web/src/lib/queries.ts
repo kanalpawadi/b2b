@@ -1,12 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { removeCompanyLogo, removeProductImages } from './images';
 import type {
-  AdminInvite, Announcement, BreakdownRow, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
+  AdminInvite, Announcement, BreakdownRow, CataloguePage, CatalogueSort, Company, CompanyTrade, DashboardStats, DirectoryEntry, Notification, Order, OrderStatus, OrderWithItems,
   Product, ProductForEdit, ProductWithRefs, Trade,
 } from './types';
 
-async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
+export async function unwrap<T>(p: PromiseLike<{ data: unknown; error: unknown }>): Promise<T> {
   const { data, error } = await p;
   if (error) throw error;
   return data as T;
@@ -114,6 +114,10 @@ export function useTradeMutations() {
       mutationFn: ({ name, sizes }: { name: string; sizes: string[] }) => unwrap(supabase.from('trades').insert({ name: name.trim(), sizes })),
       onSuccess: done,
     }),
+    setArtwork: useMutation({
+      mutationFn: ({ id, artwork }: { id: string; artwork: string | null }) => unwrap(supabase.from('trades').update({ artwork }).eq('id', id)),
+      onSuccess: done,
+    }),
     setSizes: useMutation({
       mutationFn: ({ id, sizes }: { id: string; sizes: string[] }) => unwrap(supabase.from('trades').update({ sizes }).eq('id', id)),
       onSuccess: done,
@@ -130,6 +134,49 @@ export function useTradeMutations() {
 }
 
 // ---------- products ----------
+
+export interface CatalogueFilters {
+  companyId: string | null;
+  tradeId: string | null;
+  search: string;
+  sort: CatalogueSort;
+}
+
+const PAGE = 24;
+
+/** The retailer catalogue, a page at a time (catalogue_page). */
+export function useCatalogue(f: CatalogueFilters) {
+  return useInfiniteQuery({
+    queryKey: ['catalogue', f],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      unwrap<CataloguePage>(supabase.rpc('catalogue_page', {
+        p_company_id: f.companyId, p_trade_id: f.tradeId, p_search: f.search || null, p_sort: f.sort, p_offset: pageParam, p_limit: PAGE,
+      })),
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+      return last.items.length && loaded < last.total ? loaded : undefined;
+    },
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** One live design by id, for a link that opens straight onto it. */
+export function useDesign(id: string | null) {
+  return useQuery({
+    queryKey: ['design', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const p = await unwrap<ProductWithRefs | null>(supabase.from('products').select(PRODUCT_SELECT).eq('id', id!).eq('is_active', true).maybeSingle());
+      return p && { ...sortPacks(p), packs: sortPacks(p).packs.filter((k) => k.is_active) };
+    },
+  });
+}
+
+/** Counts towards "Most popular". It never holds the shop up, so a failure is ignored. */
+export function noteCartAdd(productId: string) {
+  void supabase.rpc('note_cart_add', { p_product_id: productId }).then(() => undefined, () => undefined);
+}
 
 export interface ProductFilters {
   search?: string;
@@ -240,6 +287,17 @@ export function usePostAnnouncement() {
       unwrap(supabase.from('announcements').insert({
         title: a.title.trim(), body: a.body.trim() || null, ...(a.publishAt ? { publish_at: a.publishAt } : {}),
       })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['announcements'] }),
+  });
+}
+
+export function useEditAnnouncement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { id: string; title: string; body: string; publishAt?: string }) =>
+      unwrap(supabase.from('announcements').update({
+        title: a.title.trim(), body: a.body.trim() || null, ...(a.publishAt ? { publish_at: a.publishAt } : {}),
+      }).eq('id', a.id)),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['announcements'] }),
   });
 }

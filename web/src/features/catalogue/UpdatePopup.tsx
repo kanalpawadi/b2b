@@ -9,7 +9,7 @@ import { relative } from '../../lib/format';
 import { ease } from '../../components/motion';
 import { Button } from '../../components/ui';
 import { useMe } from '../auth/AuthProvider';
-import { announcementLink } from './Home';
+import { announcementLink } from './links';
 import type { Announcement } from '../../lib/types';
 
 /** First visit on this browser: only updates from the last few days pop up. */

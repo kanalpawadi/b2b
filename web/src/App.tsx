@@ -8,8 +8,7 @@ import { AdminShell, RetailerShell, type NavItem } from './components/Shell';
 import { FullScreenLoader } from './components/ui';
 import { Landing } from './features/landing/Landing';
 import { RetailerHome } from './features/catalogue/Home';
-import { CompanyPage } from './features/catalogue/CompanyPage';
-import { TradePage } from './features/catalogue/TradePage';
+import { Catalogue, OldCatalogueLink } from './features/catalogue/Catalogue';
 import { About } from './features/about/About';
 import { Privacy, Terms } from './features/legal/Legal';
 import { Cart } from './features/cart/Cart';
@@ -98,8 +97,10 @@ export function App() {
         <>
           <Route element={<RetailerShell />}>
             <Route index element={<RetailerHome />} />
-            <Route path="companies/:companyId" element={<CompanyPage />} />
-            <Route path="companies/:companyId/trades/:tradeId" element={<TradePage />} />
+            <Route path="catalogue" element={<Catalogue />} />
+            {/* Links in updates and bookmarks from before the catalogue was one page */}
+            <Route path="companies/:companyId" element={<OldCatalogueLink />} />
+            <Route path="companies/:companyId/trades/:tradeId" element={<OldCatalogueLink />} />
             <Route path="about" element={<About />} />
             <Route path="cart" element={<Cart />} />
             <Route path="orders" element={<OrderList />} />

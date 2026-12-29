@@ -68,6 +68,9 @@ export function friendlyError(error: unknown): string {
   const message =
     typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
   if (!message) return 'Something went wrong. Please try again.';
+  const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : '';
+  // Refusals our own database functions write are already in plain words.
+  if (['P0001', 'P0002', '22023'].includes(code)) return message;
   if (/invalid login credentials/i.test(message)) return 'That email and password don’t match.';
   if (/email not confirmed/i.test(message)) return 'Confirm your email first. Check your inbox for our link.';
   if (/user already registered|already been registered/i.test(message)) return 'This email already has an account. Sign in instead.';
@@ -80,7 +83,6 @@ export function friendlyError(error: unknown): string {
   if (/dynamically imported module|importing a module script failed/i.test(message)) return 'The app was updated. Refresh the page and try again.';
   if (/failed to fetch|network/i.test(message)) return 'Can’t reach the server. Check your internet connection.';
   // Supabase caps emails per hour for the whole project (very low on its built-in mailer).
-  const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : '';
   if (code === 'over_email_send_rate_limit' || /email rate limit/i.test(message)) {
     return 'We can’t send more emails right now: the hourly email limit has been reached. Please try again in an hour.';
   }

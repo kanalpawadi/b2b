@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { imageUrl } from '../../lib/supabase';
+import { guessGarment } from '../../lib/artwork';
+import { GarmentArt } from '../../components/Artwork';
 
 const DYES = [
   ['#1e2a4a', '#2f4275'],
@@ -11,10 +13,10 @@ const DYES = [
 ];
 
 /**
- * Product photo in a stitched frame, or a dyed-cloth swatch when there's no
- * photo yet. The photo is never cropped: whatever its shape, all of it shows.
+ * Product photo in a stitched frame. With no photo it shows the category's
+ * garment drawing, or a dyed-cloth swatch when no category is given. The photo is never cropped: whatever its shape, all of it shows.
  */
-export function ProductImage({ path, name, className, rounded = 'rounded-2xl' }: { path: string | null | undefined; name: string; className?: string; rounded?: string }) {
+export function ProductImage({ path, name, category, className, rounded = 'rounded-2xl' }: { path: string | null | undefined; name: string; category?: string; className?: string; rounded?: string }) {
   const [failed, setFailed] = useState(false);
   const url = imageUrl(path);
   const [a, b] = DYES[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % DYES.length]!;
@@ -27,6 +29,9 @@ export function ProductImage({ path, name, className, rounded = 'rounded-2xl' }:
         <img src={url} alt={name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="size-full object-contain p-[5%] mix-blend-multiply" />
       </div>
     );
+  }
+  if (category) {
+    return <div className={clsx('overflow-hidden border border-line', rounded, className)}><GarmentArt garment={guessGarment(category)} title={name} className="size-full" /></div>;
   }
   return (
     <div

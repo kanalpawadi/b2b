@@ -339,7 +339,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
             )}
             initial={{ y: '100%', x: 0 }}
             animate={{ y: 0, x: 0 }}
-            exit={{ y: '100%' }}
+            exit={{ y: '100%', transition: { duration: 0.24, ease } }}
             transition={{ type: 'spring', stiffness: 380, damping: 40 }}
           >
             <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-line-strong sm:hidden" />

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { Bell, Home, Info, LogOut, ShoppingBag, UserRound } from 'lucide-react';
+import { Bell, Home, Info, LayoutGrid, LogOut, ShoppingBag, UserRound } from 'lucide-react';
 import { Wordmark } from './Brand';
 import { useAuth, useMe } from '../features/auth/AuthProvider';
 import { useNotifications } from '../lib/queries';
@@ -16,12 +16,8 @@ export interface NavItem {
   icon: ReactNode;
   end?: boolean;
   badge?: number;
-  /** Also highlight on these sub-paths (Home stays lit inside /companies/…). */
-  also?: string;
-}
-
-function lit(it: NavItem, isActive: boolean, pathname: string) {
-  return isActive || (it.also ? pathname.startsWith(it.also) : false);
+  /** Left out of the phone's bottom bar, which has room for five. */
+  wideOnly?: boolean;
 }
 
 function useUnread() {
@@ -64,16 +60,13 @@ function AnimatedOutlet() {
 }
 
 function BottomBar({ items }: { items: NavItem[] }) {
-  const { pathname } = useLocation();
   return (
     <nav className="fixed inset-x-3 bottom-3 z-40 rounded-[22px] border border-line bg-card/90 p-1.5 shadow-[var(--shadow-lift)] backdrop-blur-md lg:hidden pb-[max(0.375rem,env(safe-area-inset-bottom))]">
       <ul className="flex">
-        {items.map((it) => (
+        {items.filter((it) => !it.wideOnly).map((it) => (
           <li key={it.to} className="flex-1">
             <NavLink to={it.to} end={it.end} className="relative flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold">
-              {({ isActive: exact }) => {
-                const isActive = lit(it, exact, pathname);
-                return (
+              {({ isActive }) => (
                 <>
                   {isActive && <motion.span layoutId="bottom-pill" className="absolute inset-0 rounded-2xl bg-indigo" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
                   <span className={clsx('relative transition-colors', isActive ? 'text-paper' : 'text-ink-mute')}>
@@ -82,8 +75,7 @@ function BottomBar({ items }: { items: NavItem[] }) {
                   </span>
                   <span className={clsx('relative transition-colors', isActive ? 'text-paper' : 'text-ink-mute')}>{it.label}</span>
                 </>
-                );
-              }}
+              )}
             </NavLink>
           </li>
         ))}
@@ -101,14 +93,14 @@ export function RetailerShell() {
   const { lines } = useCart();
   const { packs } = cartTotals(lines);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
 
   const items: NavItem[] = [
-    { to: '/', label: 'Home', icon: <Home className="size-5" />, end: true, also: '/companies' },
+    { to: '/', label: 'Home', icon: <Home className="size-5" />, end: true },
+    { to: '/catalogue', label: 'Catalogue', icon: <LayoutGrid className="size-5" /> },
     { to: '/orders', label: 'Orders', icon: <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M7 3h10l2 4v14H5V7z" /><path d="M5 7h14M9 12h6M9 16h4" /></svg> },
     { to: '/alerts', label: 'Alerts', icon: <Bell className="size-5" />, badge: unread },
     { to: '/account', label: 'Account', icon: <UserRound className="size-5" /> },
-    { to: '/about', label: 'About', icon: <Info className="size-5" /> },
+    { to: '/about', label: 'About', icon: <Info className="size-5" />, wideOnly: true },
   ];
 
   return (
@@ -120,9 +112,7 @@ export function RetailerShell() {
           <nav className="hidden items-center gap-1 lg:flex">
             {items.map((it) => (
               <NavLink key={it.to} to={it.to} end={it.end} className="relative px-4 py-2 text-[14px] font-semibold">
-                {({ isActive: exact }) => {
-                  const isActive = lit(it, exact, pathname);
-                  return (
+                {({ isActive }) => (
                   <>
                     <span className={clsx('relative flex items-center gap-1.5 transition-colors', isActive ? 'text-ink' : 'text-ink-mute hover:text-ink')}>
                       {it.label}
@@ -130,8 +120,7 @@ export function RetailerShell() {
                     </span>
                     {isActive && <motion.span layoutId="top-underline" className="absolute inset-x-4 -bottom-[13px] h-[3px] rounded-full bg-marigold" />}
                   </>
-                  );
-                }}
+                )}
               </NavLink>
             ))}
           </nav>

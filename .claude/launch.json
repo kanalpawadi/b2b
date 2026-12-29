@@ -7,6 +7,13 @@
       "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
       "cwd": "web",
       "port": 5173
+    },
+    {
+      "name": "local",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "local"],
+      "cwd": "web",
+      "port": 5174
     }
   ]
 }

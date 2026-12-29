@@ -38,7 +38,7 @@ export function Cart() {
     return (
       <Page>
         <PageHeader eyebrow="Cart" title="Your cart" />
-        <Empty icon={<ShoppingBag className="size-7" />} title="Nothing here yet" body="Pick packs from the catalogue and they’ll gather here until you place the order." action={<Link to="/"><Button>Browse catalogue</Button></Link>} />
+        <Empty icon={<ShoppingBag className="size-7" />} title="Nothing here yet" body="Pick packs from the catalogue and they’ll gather here until you place the order." action={<Link to="/catalogue"><Button>Browse catalogue</Button></Link>} />
       </Page>
     );
   }
@@ -90,7 +90,7 @@ export function Cart() {
                 <label htmlFor="note" className="mb-1.5 block text-[13px] font-semibold text-ink-soft">Note for the office (optional)</label>
                 <TextArea id="note" value={note} onChange={(e) => cart.setNote(e.target.value)} placeholder="Delivery timing, transport, colours…" maxLength={500} />
               </div>
-              <p className="text-[12.5px] leading-relaxed text-ink-mute">Mukesh Sales confirms your order and lets you know the moment it’s packed and dispatched.</p>
+              <p className="text-[12.5px] leading-relaxed text-ink-mute">Mukesh Sales receives your order straight away. You can follow it under Orders.</p>
               <Button size="lg" className="w-full" onClick={submit} loading={place.isPending}>
                 Place order <ArrowRight className="size-4" />
               </Button>
@@ -111,10 +111,10 @@ function Placed({ order, onView }: { order: Order; onView: () => void }) {
         </motion.div>
         <p className="label-caps">Order #{order.order_number}</p>
         <h1 className="mt-2 text-[40px] leading-tight font-medium">Order <em className="text-indigo">placed.</em></h1>
-        <p className="mx-auto mt-3 max-w-sm text-ink-soft">{num(order.total_pieces)} pieces are on their way to being packed. We’ll notify you as soon as it’s dispatched.</p>
+        <p className="mx-auto mt-3 max-w-sm text-ink-soft">Mukesh Sales has your order of {num(order.total_pieces)} pieces. We’ll let you know when it’s completed.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-2">
           <Button onClick={onView}>View order</Button>
-          <Link to="/"><Button variant="outline">Keep shopping</Button></Link>
+          <Link to="/catalogue"><Button variant="outline">Keep shopping</Button></Link>
         </div>
       </motion.div>
     </div>
