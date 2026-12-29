@@ -27,20 +27,24 @@ place orders. They can then track and cancel open orders, read alerts, edit
 their details and delete their account. They never see a bill, an invoice or
 an MRP.
 
-The catalogue is browsed **company first**: the home page shows the active
-companies (each with its uploaded logo) and a feed of latest updates, a company
-page lists its categories with a search box, and a category page shows every
-design in it (photos, colours, sizes, pack size) with ordering right there:
-each size is sold in packs of the product's "pack of" count. There is also an
-About Us page.
+The home page shows the brands, the categories (each with a drawing), the most
+popular designs and a feed of updates. The **catalogue** is one page: choose a
+brand and a category, search, and sort by Most popular, Newest or A–Z. A design
+opens in a sheet with its photos and a pack stepper for each size. Orders are
+**never refused for lack of stock**, and nothing a retailer sees mentions stock,
+part deliveries or pending packs. There is also an About Us page.
 
 **Admins** get:
-- a dashboard: open orders, today's orders, this month's packs, active retailers, a 14-day chart and a product summary by company
-- an order board where they complete, cancel or delete orders, and download each order's bill as **PDF or Excel**
+- a dashboard: stock figures, open orders, today's orders, this month's packs, active retailers, a 14-day chart and a product summary by company
+- **Stock** (`/admin/stock`): company → product → size. Add, take out or count packs, set low-stock alerts, and read every change that was made
+- **Orders** (`/admin/orders`): send what is ready, correct a delivery, close the rest, reopen, cancel or delete; write an order for any shop; change any order's products, packs, shop or note
+- **Pending** (`/admin/pending`): the **Pending list** (who is waiting for what) and the **Master list** (the same packs added up to buy from). Add entries by hand, change totals, receive stock
+- every bill and list as **PDF or Excel** with the logo behind it: order, dispatch and pending bills, stock list and history, Pending and Master lists
+- categories with sizes and a garment drawing that can be changed and downloaded as a PNG
 - company management: add a company (name + logo upload), open it to see its products, add or edit
   products (name, category, MRP, colours, sizes, image URLs or uploads, pack of), hide or show a company
-- alerts on the dashboard when companies or products are added, and a box to post updates to every retailer's home page, now or at a set time
-- people management: retailer history, pausing and restoring accounts, deleting a paused account, approving admins
+- alerts on the dashboard when companies or products are added, and a box to post, schedule or edit updates on every retailer's home page
+- people management: retailer history, shop details, pausing and restoring accounts, deleting a paused account, approving admins
 - live alerts
 
 **Admin access** is hidden. On the sign-in screen, press and hold the logo (on
@@ -57,7 +61,9 @@ any active admin's approval.
 | Who can read or write each table | RLS policies plus explicit column grants |
 | Order snapshots | `create_order()` copies product, company and pack details onto each line, so later edits never change a placed order |
 | No double orders | Idempotency key per checkout, `unique (retailer_id, idempotency_key)` |
-| Order states | `set_order_status()`: placed → completed or cancelled, with no way back |
+| Order states | `set_order_status()`: placed → completed or cancelled. Only an admin can reopen one (`admin_reopen_order()`) |
+| Stock and pending | Each order line is always sent + set aside + pending + closed. Free packs are set aside when an order is placed, and new stock goes to the oldest pending order first |
+| Office facts stay in the office | Stock, part deliveries, pending packs and MRP are in admin-only tables and functions, and the admin pages are a separate download |
 | Nobody can promote themselves | `protect_profile` trigger, and `role` can't be updated at all |
 | Paused users | Every policy checks `is_active_user()` |
 | Audit trail | Triggers write `audit_logs` on every catalogue, order and profile change |
@@ -92,12 +98,21 @@ any active admin's approval.
      `20261108000000_super_admin.sql`, then `20261109000000_category_sizes.sql`, then
      `20261110000000_admins_add_admins.sql`, then `20261111000000_categories.sql`, then
      `20261112000000_delete_data.sql`, then `20261113000000_scheduled_updates.sql`, then
-     `20261229000000_mrp_for_admins.sql`, then `20261229000100_mrp_private.sql`.
+     `20261229000000_mrp_for_admins.sql`, then `20261229000100_mrp_private.sql`, then
+     `20261230000000_stock_and_pending.sql`, then `20261230000100_popularity_artwork_edits.sql`.
 
-**Updating a site that is already live** to the version that hides MRP: run
-`20261229000000_mrp_for_admins.sql`, deploy the new website, and only then run
-`20261229000100_mrp_private.sql`. In any other order the catalogue or the
-product form stops loading. A tab left open on the old version needs a refresh.
+**Updating a site that is already live** needs a different order, or the
+catalogue stops loading:
+1. Take a database backup, and check that every file up to
+   `20261113000000_scheduled_updates.sql` has been run.
+2. Run `20261229000000_mrp_for_admins.sql`, `20261230000000_stock_and_pending.sql`
+   and `20261230000100_popularity_artwork_edits.sql`. The old website keeps working.
+3. Put the new website live.
+4. Run `20261229000100_mrp_private.sql`. A tab left open on the old version needs a refresh.
+5. Enter opening stock under **Stock**, one company at a time. Sizes you haven't
+   counted yet work as they did before.
+
+`supabase db push` runs every file in name order, so don't use it for this update.
 
 ### 2. Email sign-in
 In **Authentication → Sign In / Providers → Email**, keep **Email** on.
@@ -147,9 +162,20 @@ logos) under **Companies** and their products. Any admin can add more admins
 under **People → Admins → Add an admin**.
 Categories can be created while adding a product, and renamed under `/admin/trades`.
 
+### Try it without Supabase
+```bash
+npm run local
+```
+This opens the whole app on http://localhost:5174 with sample shops, products and
+orders. It uses the real files in `supabase/migrations/` on an in-memory
+database, never touches your Supabase project, and forgets everything when
+stopped. The sample sign-ins are in `web/local/seed.mjs`. Live updates between
+open pages aren't imitated.
+
 ### Checks
 `npm test` also runs the files in `supabase/migrations/` against an in-memory
-Postgres (PGlite) and checks the MRP rule as a retailer and as an admin.
+Postgres (PGlite): stock and pending rules, privacy, popularity, MRP, upgrading
+a live database, and long runs of random office actions.
 ```bash
 npm run typecheck
 ```
@@ -170,5 +196,6 @@ Also add the deployed URL to **Authentication → URL Configuration**.
 - **TallyPrime sync.** Planned as an Edge Function or worker that reads completed orders.
 - **Email alerts** for admin requests. Every active admin gets an in-app alert today; sending an email needs an Edge Function.
 - **Clean-up of abandoned sign-ups** (accounts that never confirmed their email or entered shop details). This is a small `pg_cron` job.
-- **More database tests** for the RLS policies and RPCs (only the MRP rule is covered so far, in `web/src/db/`), and a CI workflow.
+- **A test of two orders at the same moment.** The in-memory test database allows one connection. The functions take a lock for this, but try it on a separate Supabase project.
+- **A CI workflow** that runs the checks on every push.
 - **Dark mode.**

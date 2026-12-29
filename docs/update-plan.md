@@ -1,6 +1,6 @@
 # Stock, pending and catalogue update: build plan
 
-Written 29 December 2026 against commit `71071b3`. This is a plan only. Nothing in it has been built.
+Written 29 December 2026 against commit `71071b3`. **All five stages were built the same day** on the branch `stock-and-pending-update`, using the first answer in each row of the table at the end. For how to put it live, see “Updating a site that is already live” in the [README](../README.md).
 
 It covers items 2–14 of the update list. **Item 1 was missing from the list** and is not covered.
 
