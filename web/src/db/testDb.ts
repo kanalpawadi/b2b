@@ -36,16 +36,24 @@ const SUPABASE_STUBS = `
 
 export type Db = Awaited<ReturnType<typeof createDb>>;
 
-export async function createDb(opts: { upTo?: string } = {}) {
+async function migrate(upTo?: string) {
   const pg = await PGlite.create({ extensions: { pg_trgm } });
   await pg.exec(SUPABASE_STUBS);
   for (const [path, sql] of Object.entries(files).sort(([a], [b]) => a.localeCompare(b))) {
     const name = path.split('/').pop()!;
-    if (opts.upTo && name > opts.upTo) break;
+    if (upTo && name > upTo) break;
     await pg.exec(sql).catch((e: Error) => {
       throw new Error(`${name}: ${e.message}`);
     });
   }
+  return pg;
+}
+
+/** The finished database, made once per test file; each test then gets its own copy. */
+let finished: Promise<PGlite> | undefined;
+
+export async function createDb(opts: { upTo?: string } = {}) {
+  const pg = opts.upTo ? await migrate(opts.upTo) : ((await (await (finished ??= migrate())).clone()) as PGlite);
 
   return {
     pg,
