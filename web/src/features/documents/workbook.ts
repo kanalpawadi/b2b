@@ -60,8 +60,9 @@ export interface Workbook {
   rows: Row[];
   /** Column widths, in characters. */
   widths: number[];
-  /** The table's heading row (from 1), repeated on each printed page. */
+  /** The table's heading row (from 1), repeated on each printed page. With two heading rows, the lower one. */
   headingRow: number;
+  headingRows?: number;
   /** Adds Excel's filter arrows to the heading, down to this row. */
   filterTo?: number;
 }
@@ -80,7 +81,8 @@ const PICTURE_FORMULAS = [
  * screen, so a sheet carries both. Also fits the sheet to the paper's width and
  * repeats the table heading on each printed page.
  */
-function logoBehind(images: SheetImages, { name, footer: label, headingRow, filterTo, widths }: Workbook): Feature<FileContent | string> {
+function logoBehind(images: SheetImages, { name, footer: label, headingRow, headingRows = 1, filterTo, widths }: Workbook): Feature<FileContent | string> {
+  const firstHeading = headingRow - headingRows + 1;
   const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const footer = `&amp;L&amp;8${BRAND.name} · ${xmlText(label.replace(/&/g, '&&'))}&amp;R&amp;8Page &amp;P of &amp;N`;
   const vml = `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
@@ -95,7 +97,7 @@ function logoBehind(images: SheetImages, { name, footer: label, headingRow, filt
         'xl/workbook.xml': {
           // The library always writes an empty list of names; a second list makes Excel reject the file.
           // (A function, because "$1" means something in a replacement string.)
-          transform: (xml) => xml.replace('<definedNames/>', () => `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${name}'!$${headingRow}:$${headingRow}</definedName></definedNames>`),
+          transform: (xml) => xml.replace('<definedNames/>', () => `<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'${name}'!$${firstHeading}:$${headingRow}</definedName></definedNames>`),
         },
         'xl/worksheets/_rels/sheet{id}.xml.rels': {
           insert: () => `<Relationship Id="rId-bill-header" Type="${REL}/vmlDrawing" Target="../drawings/billHeader.vml"/>`
@@ -108,7 +110,7 @@ function logoBehind(images: SheetImages, { name, footer: label, headingRow, filt
             .replace(/<pageMargins[^>]*\/>/, '<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.6" header="0.8" footer="0.3"/>')
             .replace(/<pageSetup[^>]*\/>/, `<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddHeader>&amp;C&amp;G</oddHeader><oddFooter>${footer}</oddFooter></headerFooter>`
               // Sizes like 80 and 85 are names, not numbers: no green warning corners on them.
-              + `<ignoredErrors><ignoredError sqref="A${headingRow}:XFD${headingRow}" numberStoredAsText="1"/></ignoredErrors>`)
+              + `<ignoredErrors><ignoredError sqref="A${firstHeading}:XFD${headingRow}" numberStoredAsText="1"/></ignoredErrors>`)
             .replace('</sheetData>', () => `</sheetData>${filterTo ? `<autoFilter ref="A${headingRow}:${columnName(widths.length - 1)}${filterTo}"/>` : ''}`)
             .replace('</worksheet>', '<legacyDrawingHF r:id="rId-bill-header"/><picture r:id="rId-bill-screen"/></worksheet>'),
         },

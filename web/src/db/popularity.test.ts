@@ -41,7 +41,7 @@ describe('most popular first', () => {
     const p = await o.product('Apple', ['M']);
     await o.count(p.pack.M!, 1);
     const all = JSON.stringify(await page());
-    expect(all).not.toMatch(/mrp|price|249|score|points|stock|shelf|pending/i);
+    expect(all).not.toMatch(/mrp|price|:"?249(\.0+)?[",}\]]|score|points|stock|shelf|pending/i);
   });
 });
 

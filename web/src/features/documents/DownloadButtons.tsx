@@ -8,7 +8,12 @@ import type { BillData } from '../orders/bill/data';
 import type { Report } from './report';
 
 type Kind = 'pdf' | 'excel';
-type Source = { bill: () => Promise<BillData>; report?: never } | { report: () => Report; bill?: never };
+type Source = { bill: () => Promise<BillData>; report?: never } | {
+  report: () => Report;
+  /** When Excel gets a different layout from the PDF. */
+  sheet?: () => Promise<Report>;
+  bill?: never;
+};
 
 const saveBill = { pdf: () => import('../orders/bill/pdf').then((m) => m.downloadBillPdf), excel: () => import('../orders/bill/excel').then((m) => m.downloadBillExcel) };
 const saveReport = { pdf: () => import('./reportPdf').then((m) => m.downloadReportPdf), excel: () => import('./reportExcel').then((m) => m.downloadReportExcel) };
@@ -24,7 +29,8 @@ export function DownloadButtons({ name = '', disabled, ...source }: { name?: str
         const [data, save] = await Promise.all([source.bill(), saveBill[kind]()]);
         await save(data);
       } else {
-        await (await saveReport[kind]())(source.report());
+        const [report, save] = await Promise.all([kind === 'excel' && source.sheet ? source.sheet() : source.report(), saveReport[kind]()]);
+        await save(report);
       }
       toast.success(kind === 'pdf' ? 'PDF downloaded' : 'Excel file downloaded');
     } catch (e) {

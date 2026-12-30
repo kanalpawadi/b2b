@@ -1,4 +1,5 @@
 import type { MasterRow, PendingRow, StockMove, StockRow } from '../../lib/officeQueries';
+import { compareSizes } from '../../lib/sizes';
 import { MOVE_LABEL, STATE_LABEL } from '../../lib/stock';
 import { fileSafe } from './save';
 
@@ -17,8 +18,10 @@ export interface Column {
   strong?: boolean;
   /** Added up in the last row. */
   sum?: boolean;
-  /** On paper, a date without its time. */
+  /** A date without its time. */
   dayOnly?: boolean;
+  /** Excel only: a second heading line under the first. */
+  under?: string;
 }
 
 export interface Report {
@@ -70,6 +73,62 @@ export function pendingReport(rows: PendingRow[], title: string, facts: string[]
     ],
     rows: rows.map((r) => [new Date(r.created_at), r.shop_name, r.order_number ? `#${r.order_number}` : r.source === 'office' ? 'Office' : 'By hand', r.company_name, r.product_name, r.size, r.ordered, r.sent, r.pending, [r.hold ? 'On hold' : null, r.note].filter(Boolean).join('. ') || null]),
   };
+}
+
+/** The office's own sheet: a number size and its letter share a column. */
+const SIZE_COLUMNS: [string, string][] = [['28', ''], ['30', 'S'], ['32', 'M'], ['34', 'L'], ['36', 'XL'], ['38', '2XL'], ['40', '3XL'], ['42', '4XL'], ['44', '5XL'], ['46', '6XL']];
+const SAME_SIZE: Record<string, string> = { XXL: '2XL', XXXL: '3XL' };
+
+/** The column a size belongs in: one of the sheet's own, or the size itself when the sheet has none for it. */
+function sizeColumn(size: string): string {
+  const k = size.replace(/\s+/g, '').toUpperCase();
+  const s = SAME_SIZE[k] ?? k;
+  return SIZE_COLUMNS.find(([n, letter]) => n === s || letter === s)?.[0] ?? size.trim();
+}
+
+interface GridRow { company_name: string; product_id: string; product_name: string; trade_name: string; size: string; pending: number }
+
+/** The office's Excel layout: one line per product (and per `split`), its packs under their sizes. */
+function sizeSheet<T extends GridRow>(rows: T[], colours: Map<string, string[]>, split: (r: T) => string, sort: (a: T, b: T) => number, tail: { column: Column; value: (r: T) => Value }[]): Pick<Report, 'columns' | 'rows'> {
+  const lines = new Map<string, { row: T; packs: Map<string, number> }>();
+  const extra = new Set<string>();
+  for (const r of rows) {
+    const key = `${split(r)}|${r.product_id}`;
+    const line = lines.get(key) ?? { row: r, packs: new Map<string, number>() };
+    const col = sizeColumn(r.size);
+    if (!SIZE_COLUMNS.some(([n]) => n === col)) extra.add(col);
+    line.packs.set(col, (line.packs.get(col) ?? 0) + r.pending);
+    lines.set(key, line);
+  }
+  // Sizes the sheet has no column for (80, 85, Free size…) follow its own, so no pending pack is left out.
+  const sizes: [string, string][] = [...SIZE_COLUMNS, ...[...extra].sort(compareSizes).map((s): [string, string] => [s, ''])];
+  const sorted = [...lines.values()].sort((a, b) => a.row.company_name.localeCompare(b.row.company_name) || a.row.product_name.localeCompare(b.row.product_name)
+    || a.row.product_id.localeCompare(b.row.product_id) || sort(a.row, b.row));
+  return {
+    columns: [
+      { label: 'Company', chars: 20, strong: true }, { label: 'Product', chars: 30, strong: true }, { label: 'Category', chars: 16 }, { label: 'Color', chars: 22 },
+      ...sizes.map(([label, under]): Column => ({ label, under, chars: Math.max(7, label.length + 2), align: 'center', sum: true, strong: true })),
+      ...tail.map((t) => t.column),
+    ],
+    rows: sorted.map(({ row: r, packs }) => [r.company_name, r.product_name, r.trade_name, colours.get(r.product_id)?.join(', ') || null,
+      ...sizes.map(([s]) => packs.get(s) ?? null), ...tail.map((t) => t.value(r))]),
+  };
+}
+
+/** Excel's pending list: a line for each product in each shop's order. */
+export function pendingSheet(rows: PendingRow[], colours: Map<string, string[]>, title: string, facts: string[], now = new Date()): Report {
+  return {
+    ...pendingReport([], title, [...facts, 'Quantities are packs'], now),
+    ...sizeSheet(rows, colours,
+      (r) => r.order_id ?? `${r.source}|${r.retailer_id ?? r.shop_name.trim().toLowerCase()}|${day(new Date(r.created_at))}`,
+      (a, b) => a.created_at.localeCompare(b.created_at) || a.shop_name.localeCompare(b.shop_name),
+      [{ column: { label: 'Retailer name', chars: 26, strong: true }, value: (r) => r.shop_name }, { column: { label: 'Date', chars: 13, align: 'center', dayOnly: true }, value: (r) => new Date(r.created_at) }]),
+  };
+}
+
+/** Excel's master list: a line for each product, all shops together. */
+export function masterSheet(rows: MasterRow[], colours: Map<string, string[]>, title: string, facts: string[], now = new Date()): Report {
+  return { ...masterReport([], title, [...facts, 'Quantities are packs'], now), ...sizeSheet(rows, colours, () => '', () => 0, []) };
 }
 
 export function masterReport(rows: MasterRow[], title: string, facts: string[], now = new Date()): Report {

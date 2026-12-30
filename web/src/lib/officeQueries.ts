@@ -114,6 +114,12 @@ export const usePending = () =>
     ...fresh,
   });
 
+/** Each product's colours. An order doesn't say which colour, so this is every colour the product comes in. */
+export async function loadColours(): Promise<Map<string, string[]>> {
+  const all = await fetchAll<{ id: string; colours: string[] }>((from, to) => supabase.from('products').select('id, colours').order('id').range(from, to));
+  return new Map(all.map((p) => [p.id, p.colours]));
+}
+
 export const useMaster = () =>
   useQuery({
     queryKey: ['pending', 'master'],

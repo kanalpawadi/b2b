@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 import type { MasterRow, PendingRow, StockRow } from '../../../lib/officeQueries';
 import { paginate } from '../../documents/paginate';
-import { masterReport, pendingReport, reportTotals, stockReport } from '../../documents/report';
+import { masterReport, masterSheet, pendingReport, pendingSheet, reportTotals, stockReport } from '../../documents/report';
 import { reportWorkbook } from '../../documents/reportExcel';
 import { columnName, type workbook } from '../../documents/workbook';
 import { fileSafe } from '../../documents/save';
@@ -88,6 +88,30 @@ describe('lists as documents', () => {
       expect(r.columns.reduce((s, c) => s + (c.px ?? 0), 0)).toBeLessThan(714 - 120); // room left for the product's name
       expect(r.columns.filter((c) => !c.px)).toHaveLength(1);
     }
+  });
+
+  it('lays the pending list out like the office’s own Excel sheet', async () => {
+    const one = (size: string, n: number, more: object = {}) => pending({ size, pending: n, product_id: 'p1', order_id: 'o1', ...more });
+    const r = pendingSheet([one('S', 2), one('30', 1), one('XXL', 4), one('6xl', 5), one('90', 7), one('Free size', 3), one('M', 9, { order_id: 'o2' })], new Map([['p1', ['White', 'Navy']]]), 'All shops', [], at);
+    expect(r.columns.map((c) => c.label)).toEqual(['Company', 'Product', 'Category', 'Color', '28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '90', 'Free size', 'Retailer name', 'Date']);
+    expect(r.columns.slice(4, 14).map((c) => c.under)).toEqual(['', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']);
+    expect(r.rows).toHaveLength(2); // one line for each order
+    const all = r.rows.map((row) => row.slice(3, 16));
+    expect(all).toContainEqual(['White, Navy', null, 3, null, null, null, 4, null, null, null, 5, 7, 3]);
+    expect(all).toContainEqual(['White, Navy', null, null, 9, null, null, null, null, null, null, null, null, null]);
+    expect(reportTotals(r).reduce<number>((s, n) => s + (n ?? 0), 0)).toBe(31); // every pending pack is on the sheet
+
+    const { xml } = await open(reportWorkbook(r, images));
+    const [, top, low] = /Print_Titles" localSheetId="0">'Pending list'!\$(\d+):\$(\d+)</.exec(xml('xl/workbook.xml'))!;
+    expect(Number(low)).toBe(Number(top) + 1);
+    expect(xml('xl/worksheets/sheet1.xml')).toContain(`<autoFilter ref="A${low}:R${Number(low) + 2}"/>`);
+  });
+
+  it('puts each product on one line of the master sheet', () => {
+    const r = masterSheet([{ ...master, size: 'S', pending: 2 }, { ...master, size: '3XL', pending: 4 }, { ...master, size: '80', pending: 5 }], new Map(), 'All companies', [], at);
+    expect(r.columns.map((c) => c.label)).toEqual(['Company', 'Product', 'Category', 'Color', '28', '30', '32', '34', '36', '38', '40', '42', '44', '46', '80']);
+    expect(r.rows).toHaveLength(1);
+    expect(r.rows[0]!.slice(3)).toEqual([null, null, 2, null, null, null, null, 4, null, null, null, 5]);
   });
 
   it('adds up packs and pieces but not pack sizes or shops', () => {

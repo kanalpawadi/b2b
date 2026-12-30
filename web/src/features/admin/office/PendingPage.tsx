@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { CheckCircle2, ChevronRight, Hourglass, PackagePlus, Pause, Pencil, Plus } from 'lucide-react';
-import { useMaster, usePending, type MasterRow, type PendingRow } from '../../../lib/officeQueries';
+import { loadColours, useMaster, usePending, type MasterRow, type PendingRow } from '../../../lib/officeQueries';
 import { filterPending, options, packs, shopKey } from '../../../lib/stock';
 import { friendlyError } from '../../../lib/supabase';
 import { num, relative } from '../../../lib/format';
@@ -10,7 +10,7 @@ import { Button, Card, Empty, PageHeader, Segmented, Skeleton } from '../../../c
 import { Page } from '../../../components/motion';
 import { ProductImage } from '../../catalogue/Swatch';
 import { DownloadButtons } from '../../documents/DownloadButtons';
-import { masterReport, pendingReport } from '../../documents/report';
+import { masterReport, masterSheet, pendingReport, pendingSheet } from '../../documents/report';
 import { loadPendingBill } from '../../orders/bill/data';
 import { FilterSelect, SearchBox, Tag } from './parts';
 import { EntrySheet, MasterSheet, OrderPendingSheet } from './PendingSheets';
@@ -57,8 +57,10 @@ export function PendingPage() {
     <Page>
       <PageHeader eyebrow="Pending" title={master ? <>What to <em className="text-indigo">buy</em></> : <>Who is <em className="text-indigo">waiting</em></>}>
         <div className="flex flex-wrap gap-2">
-          {master ? <DownloadButtons key="m" disabled={!sums.length} report={() => masterReport(sums, name(companies, f.companyId) ?? 'All companies', facts)} />
-            : <DownloadButtons key="p" disabled={!rows.length} report={() => pendingReport(rows, name(shops, f.shop) ?? 'All shops', facts)} />}
+          {master ? <DownloadButtons key="m" disabled={!sums.length} report={() => masterReport(sums, name(companies, f.companyId) ?? 'All companies', facts)}
+                sheet={async () => masterSheet(sums, await loadColours(), name(companies, f.companyId) ?? 'All companies', facts)} />
+            : <DownloadButtons key="p" disabled={!rows.length} report={() => pendingReport(rows, name(shops, f.shop) ?? 'All shops', facts)}
+                sheet={async () => pendingSheet(rows, await loadColours(), name(shops, f.shop) ?? 'All shops', facts)} />}
           <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setSheet({ kind: 'add' })}>Add entry</Button>
         </div>
       </PageHeader>

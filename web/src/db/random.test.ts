@@ -31,7 +31,11 @@ it('keeps every count right through hundreds of random actions', async () => {
     send: () => admin('admin_send_ready', { p_order_id: pick(orders) }),
     closeRest: () => admin('admin_close_rest', { p_order_id: pick(orders) }),
     cancel: () => admin('set_order_status', { p_order_id: pick(orders), p_status: 'cancelled' }),
-    reopen: () => admin('admin_reopen_order', { p_order_id: pick(orders) }),
+    reopen: async () => {
+      const shut = await o.db.as<{ id: string }>(o.admin, `select id from public.orders where status <> 'placed' order by order_number`);
+      if (!shut.length) throw new Error('Nothing to reopen');
+      await admin('admin_reopen_order', { p_order_id: pick(shut).id });
+    },
     remove_order: async () => { if (roll(4)) throw new Error('Not this time');
       await admin('admin_delete_order', { p_id: pick(orders) });
     },

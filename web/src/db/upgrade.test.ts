@@ -66,5 +66,6 @@ it('takes the MRP file last, after the new site is live', async () => {
   await expect(db.as(admin, 'select mrp from public.products')).rejects.toThrow(/permission denied/);
   const page = JSON.stringify(await db.as(shop, 'select public.catalogue_page()'));
   expect(page).toContain('Cotton vest');
-  expect(page).not.toMatch(/mrp|249/i);
+  // The price as a value, not the digits: ids and times can hold 249 by chance.
+  expect(page).not.toMatch(/mrp|price|:"?249(\.0+)?[",}\]]/i);
 }, 60_000);

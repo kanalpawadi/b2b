@@ -15,12 +15,15 @@ function reportSheet(r: Report, now = new Date()): Workbook {
   if (r.facts.length) rows.push(wide(text(r.facts.join('  ·  '), { textColor: C.soft, height: 20 }), cols), gap(6));
 
   rows.push(r.columns.map((c) => heading(c.label, c.align)));
+  const headingRows = r.columns.some((c) => c.under) ? 2 : 1;
+  if (headingRows === 2) rows.push(r.columns.map((c) => heading(c.under ?? '', c.align)));
   const headingRow = rows.length;
   for (const row of r.rows) {
     rows.push(row.map((v, i): Cell => {
       const c = r.columns[i]!;
       const style = { ...LINE, align: c.align ?? 'left', textColor: c.strong ? C.ink : C.soft, ...(c.strong ? { fontWeight: 'bold' } : {}) };
       if (typeof v === 'number') return count(v, style);
+      if (v instanceof Date && c.dayOnly) return { value: new Date(Date.UTC(v.getFullYear(), v.getMonth(), v.getDate())), type: Date, format: 'dd/mm/yyyy', ...style } as CellObject;
       if (v instanceof Date) return { value: wallClock(v), type: Date, format: 'd mmm yyyy h:mm AM/PM', ...style } as CellObject;
       return text(v, { ...style, wrap: c.chars > 20, ...(style.align === 'left' && i > 0 ? { indent: 1 } : {}) });
     }));
@@ -36,11 +39,11 @@ function reportSheet(r: Report, now = new Date()): Workbook {
         if (s === null) return text('', { ...LINE, ...TOTAL });
         const col = columnName(first + i);
         // Follows Excel's filter: hide some rows and the total covers the rest.
-        return count(s, { ...TOTAL, ...(r.rows.length ? { formula: `SUBTOTAL(109,${col}${headingRow + 1}:${col}${lastRow})` } : {}) });
+        return count(s, { ...TOTAL, align: r.columns[first + i]!.align ?? 'right', ...(r.rows.length ? { formula: `SUBTOTAL(109,${col}${headingRow + 1}:${col}${lastRow})` } : {}) });
       }),
     ]);
   }
-  return { name: r.tab, footer: r.title, rows, widths, headingRow, filterTo: r.rows.length ? lastRow : undefined };
+  return { name: r.tab, footer: r.title, rows, widths, headingRow, headingRows, filterTo: r.rows.length ? lastRow : undefined };
 }
 
 export const reportWorkbook = (r: Report, images: SheetImages) => workbook(reportSheet(r), images);
