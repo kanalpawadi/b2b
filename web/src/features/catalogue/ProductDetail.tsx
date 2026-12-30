@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { ShoppingBag } from 'lucide-react';
-import { toast } from 'sonner';
+import { showIsland } from '../../components/effects/Island';
 import { cart } from '../../lib/cart';
 import { flyToCart } from '../../lib/fly';
 import { num, packSummary } from '../../lib/format';
@@ -15,6 +14,7 @@ import { ProductImage } from './Swatch';
 export function ProductDetail({ product: p, onAdded }: { product: ProductWithRefs; onAdded: () => void }) {
   const [photo, setPhoto] = useState(0);
   const [qty, setQty] = useState<Record<string, number>>({});
+  const strip = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
 
   const chosen = useMemo(() => p.packs.filter((k) => (qty[k.id] ?? 0) > 0), [p.packs, qty]);
@@ -31,24 +31,26 @@ export function ProductDetail({ product: p, onAdded }: { product: ProductWithRef
     }, qty[k.id]!));
     noteCartAdd(p.id);
     flyToCart(addRef.current);
-    toast.success(`${num(packs)} pack${packs === 1 ? '' : 's'} added`, { description: `${p.name} · ${num(pieces)} pcs` });
+    showIsland({ title: `${num(packs)} pack${packs === 1 ? '' : 's'} added`, detail: `${p.name} · ${num(pieces)} pcs`, to: '/cart', action: 'View cart' });
     setQty({});
     onAdded();
   };
 
   return (
     <div>
-      <div className="relative">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={photo} initial={{ opacity: 0, scale: 1.015 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <ProductImage path={p.image_paths[photo]} name={p.name} category={p.trade?.name} className="aspect-[4/3] w-full sm:aspect-[5/4]" />
-          </motion.div>
-        </AnimatePresence>
+      {/* Swipe between photos; the phone's own scrolling does the snapping. */}
+      <div ref={strip} onScroll={(e) => setPhoto(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl">
+        {(p.image_paths.length ? p.image_paths : [undefined]).map((path, i) => (
+          <div key={path ?? i} className="w-full shrink-0 snap-center snap-always">
+            <ProductImage path={path} name={p.name} category={p.trade?.name} className="aspect-[4/3] w-full sm:aspect-[5/4]" />
+          </div>
+        ))}
       </div>
       {p.image_paths.length > 1 && (
         <div className="no-scrollbar mt-1 flex gap-2.5 overflow-x-auto p-1.5">
           {p.image_paths.map((path, i) => (
-            <button key={path} onClick={() => setPhoto(i)} aria-label={`Photo ${i + 1}`} aria-pressed={i === photo} className={clsx('shrink-0 rounded-xl ring-2 ring-offset-2 ring-offset-paper transition', i === photo ? 'ring-indigo' : 'opacity-70 ring-transparent hover:opacity-100')}>
+            <button key={path} onClick={() => strip.current?.scrollTo({ left: i * strip.current.clientWidth, behavior: 'smooth' })} aria-label={`Photo ${i + 1}`} aria-pressed={i === photo} className={clsx('shrink-0 rounded-xl ring-2 ring-offset-2 ring-offset-paper transition', i === photo ? 'ring-indigo' : 'opacity-70 ring-transparent hover:opacity-100')}>
               <ProductImage path={path} name={p.name} className="size-14" rounded="rounded-xl" />
             </button>
           ))}

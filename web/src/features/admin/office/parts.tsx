@@ -47,14 +47,14 @@ export function SearchBox({ value, onChange, placeholder, className }: { value: 
     <label className={clsx('flex h-11 min-w-0 items-center gap-2 rounded-full border border-line bg-card px-4 transition focus-within:border-indigo focus-within:ring-4 focus-within:ring-indigo/10', className)}>
       <Search className="size-4 shrink-0 text-ink-mute" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full w-full min-w-0 bg-transparent text-sm focus:outline-none" />
-      {value && <button type="button" onClick={() => onChange('')} aria-label="Clear search" className="grid size-7 shrink-0 place-items-center"><X className="size-4 text-ink-mute" /></button>}
+      {value && <button type="button" onClick={() => onChange('')} aria-label="Clear search" className="tap grid size-7 shrink-0 place-items-center"><X className="size-4 text-ink-mute" /></button>}
     </label>
   );
 }
 
 export function FilterSelect({ label, value, onChange, options, className }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; className?: string }) {
   return (
-    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={clsx('!h-11 !w-auto max-w-[46vw] !rounded-full !text-sm font-semibold sm:max-w-52', className)}>
+    <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className={clsx('!h-11 !w-auto max-w-[46vw] !rounded-full !text-sm font-semibold sm:max-w-52 pointer-coarse:!text-base', className)}>
       <option value="">{label}</option>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </Select>
@@ -73,9 +73,9 @@ export function PackBox({ value, onChange, label, placeholder, invalid, autoFocu
 export function ReasonField({ value, onChange, required, ideas, label = 'Reason' }: { value: string; onChange: (v: string) => void; required?: boolean; ideas: string[]; label?: string }) {
   return (
     <Field label={required ? label : `${label} (optional)`} htmlFor="reason">
-      <Input id="reason" value={value} onChange={(e) => onChange(e.target.value)} maxLength={300} placeholder={ideas[0]} />
+      <Input id="reason" value={value} onChange={(e) => onChange(e.target.value)} maxLength={300} placeholder="Say why, or choose one below" />
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {ideas.map((i) => <button key={i} type="button" onClick={() => onChange(i)} className="rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-ink-soft hover:border-indigo hover:text-indigo">{i}</button>)}
+        {ideas.map((i) => <button key={i} type="button" onClick={() => onChange(i)} className="rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-ink-soft pointer-coarse:px-3.5 pointer-coarse:py-2.5 hover:border-indigo hover:text-indigo">{i}</button>)}
       </div>
     </Field>
   );

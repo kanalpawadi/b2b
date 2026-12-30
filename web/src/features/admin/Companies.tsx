@@ -217,7 +217,7 @@ export function AddCompany() {
       <form onSubmit={submit} className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <Card className="space-y-6 p-5 sm:p-6">
           <Field label="Company name" htmlFor="cname" error={errors.name}>
-            <Input id="cname" value={name} autoFocus maxLength={80} invalid={!!errors.name} placeholder="e.g. Comfort Knit"
+            <Input id="cname" value={name} autoFocus maxLength={80} invalid={!!errors.name} placeholder="The brand name shops will see"
               onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} />
           </Field>
           <div className="space-y-1.5">

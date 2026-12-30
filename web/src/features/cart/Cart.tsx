@@ -9,6 +9,8 @@ import { friendlyError } from '../../lib/supabase';
 import { num } from '../../lib/format';
 import { Button, Card, Empty, PageHeader, Stepper, TextArea } from '../../components/ui';
 import { ease, Page, Ticker } from '../../components/motion';
+import { Burst } from '../../components/effects/pointer';
+import { Scramble } from '../../components/effects/text';
 import { ProductImage } from '../catalogue/Swatch';
 import type { Order } from '../../lib/types';
 
@@ -60,7 +62,7 @@ export function Cart() {
                         <p className="truncate font-display text-lg font-medium">{l.productName}</p>
                         <p className="text-sm text-ink-mute">{l.packLabel.startsWith('Size ') ? `${l.packLabel} · pack of ${l.piecesPerPack}` : `${l.packLabel} · ${l.packSummary}`}</p>
                       </div>
-                      <button onClick={() => cart.remove(l.packId)} aria-label="Remove" className="grid size-9 shrink-0 place-items-center rounded-full text-ink-mute hover:bg-madder-100 hover:text-madder">
+                      <button onClick={() => cart.remove(l.packId)} aria-label="Remove" className="tap grid size-9 shrink-0 place-items-center rounded-full text-ink-mute hover:bg-madder-100 hover:text-madder">
                         <Trash2 className="size-4" />
                       </button>
                     </div>
@@ -106,10 +108,11 @@ function Placed({ order, onView }: { order: Order; onView: () => void }) {
   return (
     <div className="grid min-h-[60dvh] place-items-center">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }} className="text-center">
-        <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }} className="mx-auto mb-6 grid size-24 place-items-center rounded-full bg-leaf text-white shadow-[var(--shadow-pop)]">
+        <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 16, delay: 0.1 }} className="relative mx-auto mb-6 grid size-24 place-items-center rounded-full bg-leaf text-white shadow-[var(--shadow-pop)]">
+          <Burst />
           <CheckCircle2 className="size-12" />
         </motion.div>
-        <p className="label-caps">Order #{order.order_number}</p>
+        <p className="label-caps"><Scramble text={`Order #${order.order_number}`} /></p>
         <h1 className="mt-2 text-[40px] leading-tight font-medium">Order <em className="text-indigo">placed.</em></h1>
         <p className="mx-auto mt-3 max-w-sm text-ink-soft">Mukesh Sales has your order of {num(order.total_pieces)} pieces. We’ll let you know when it’s completed.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-2">

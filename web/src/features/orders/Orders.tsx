@@ -148,7 +148,7 @@ export function OrderDetail() {
       <Confirm open={cancelling} onClose={() => setCancelling(false)} onConfirm={cancel} loading={setStatus.isPending} tone="danger"
         title="Cancel this order?" confirmLabel="Cancel order" body="We’ll be told straight away. If you change your mind, call us or place a new order.">
         <Field label="Reason (optional)" htmlFor="reason">
-          <Input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. Ordered by mistake" />
+          <Input id="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Tell us why you are cancelling" />
         </Field>
       </Confirm>
     </Page>

@@ -96,5 +96,11 @@ export function friendlyError(error: unknown): string {
   if (/trades_sizes_count/i.test(message)) return 'A category needs at least one size.';
   if (/violates foreign key.*(restrict|on table "products")|still referenced/i.test(message)) return 'This is still used by products, so it can’t be removed.';
   if (/database error saving new user/i.test(message)) return 'Some details look wrong. Please check them and try again.';
+  if (/jwt|session.*(expired|missing|not found)/i.test(message)) return 'Your sign-in has ended. Please sign in again.';
+  // Words from inside the database mean nothing to a shopkeeper, and tell an attacker how it is built.
+  if (/^(22|23|42|54|57|XX|PGRST)/.test(code) && (code !== '42501' || /permission denied|row-level security/i.test(message))) {
+    console.error(error);
+    return 'That didn’t work. Refresh the page and try again, or call the office.';
+  }
   return message;
 }

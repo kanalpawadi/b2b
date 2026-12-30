@@ -1,9 +1,9 @@
 import {
-  forwardRef, useEffect, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+  forwardRef, useEffect, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
   type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import clsx from 'clsx';
 import { Loader2, Minus, Plus, X } from 'lucide-react';
 import { ease } from './motion';
@@ -27,8 +27,21 @@ const variants: Record<Variant, string> = {
   danger: 'bg-madder text-white hover:brightness-110',
 };
 
+/** The wave starts exactly where the button was pressed. */
+function ripple(e: { currentTarget: HTMLElement; clientX: number; clientY: number }) {
+  const box = e.currentTarget.querySelector('[data-ripples]');
+  if (!box) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const dot = document.createElement('span');
+  dot.className = 'ripple';
+  const size = Math.max(r.width, r.height) * 2.2;
+  Object.assign(dot.style, { left: `${e.clientX - r.left}px`, top: `${e.clientY - r.top}px`, width: `${size}px`, height: `${size}px` });
+  box.append(dot);
+  window.setTimeout(() => dot.remove(), 700);
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading, icon, className, children, disabled, ...rest },
+  { variant = 'primary', size = 'md', loading, icon, className, children, disabled, onPointerDown, ...rest },
   ref,
 ) {
   return (
@@ -40,14 +53,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={clsx(
         'relative inline-flex select-none items-center justify-center gap-2 rounded-full font-semibold transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-50',
-        size === 'sm' && 'h-9 px-4 text-sm',
+        size === 'sm' && 'h-9 px-4 text-sm pointer-coarse:h-11',
         size === 'md' && 'h-11 px-5 text-[15px]',
         size === 'lg' && 'h-13 px-7 text-base',
         variants[variant],
         className,
       )}
       {...(rest as object)}
+      onPointerDown={(e) => { ripple(e); onPointerDown?.(e); }}
     >
+      <span aria-hidden data-ripples className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" />
       {loading ? <Loader2 className="size-4 animate-spin" /> : icon}
       {children}
     </motion.button>
@@ -59,7 +74,7 @@ export function IconButton({ label, className, children, ...rest }: ButtonHTMLAt
     <button
       aria-label={label}
       title={label}
-      className={clsx('grid size-10 place-items-center rounded-full text-ink-soft transition hover:bg-paper-2 hover:text-ink', className)}
+      className={clsx('grid size-10 place-items-center rounded-full text-ink-soft transition hover:bg-paper-2 hover:text-ink pointer-coarse:size-11', className)}
       {...rest}
     >
       {children}
@@ -138,7 +153,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
         role="switch"
         aria-checked={checked}
         onClick={() => onChange(!checked)}
-        className={clsx('relative h-6 w-11 rounded-full transition-colors', checked ? 'bg-leaf' : 'bg-line-strong')}
+        className={clsx('tap relative h-6 w-11 rounded-full transition-colors', checked ? 'bg-leaf' : 'bg-line-strong')}
       >
         <motion.span
           layout
@@ -154,7 +169,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 // ---------- Quantity stepper ----------
 
 export function Stepper({ value, onChange, min = 0, max = 9999, size = 'md' }: { value: number; onChange: (n: number) => void; min?: number; max?: number; size?: 'sm' | 'md' }) {
-  const h = size === 'sm' ? 'h-9' : 'h-11';
+  const h = size === 'sm' ? 'h-9 pointer-coarse:h-11' : 'h-11';
   return (
     <div className={clsx('inline-flex items-center rounded-full border border-line bg-card', h)}>
       <button type="button" aria-label="Fewer" onClick={() => onChange(Math.max(min, value - 1))} className="grid aspect-square h-full place-items-center rounded-full text-ink-soft hover:text-indigo disabled:opacity-40" disabled={value <= min}>
@@ -216,7 +231,7 @@ export function Chip({ active, onClick, children }: { active?: boolean; onClick?
       type="button"
       onClick={onClick}
       className={clsx(
-        'relative shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors',
+        'relative shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors pointer-coarse:px-4 pointer-coarse:py-3 pointer-coarse:text-sm',
         active ? 'text-paper' : 'text-ink-soft hover:text-ink',
       )}
     >
@@ -236,7 +251,7 @@ export function Segmented<T extends string>({ value, onChange, options, id }: { 
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={clsx('relative shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors', value === o.value ? 'text-ink' : 'text-ink-mute hover:text-ink-soft')}
+          className={clsx('relative shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors pointer-coarse:py-3', value === o.value ? 'text-ink' : 'text-ink-mute hover:text-ink-soft')}
         >
           {value === o.value && (
             <motion.span layoutId={`seg-${id}`} className="absolute inset-0 rounded-full bg-card shadow-[0_1px_2px_rgb(0_0_0/0.08)]" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />
@@ -261,7 +276,7 @@ export function PageHeader({ eyebrow, title, children }: { eyebrow?: string; tit
         {eyebrow && <p className="label-caps mb-1.5">{eyebrow}</p>}
         <h1 className="text-[32px] leading-[1.05] font-medium text-ink sm:text-[40px]">{title}</h1>
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
@@ -312,18 +327,31 @@ export function Avatar({ name, className }: { name: string; className?: string }
 
 // ---------- Sheet (side panel on desktop, bottom sheet on phones) ----------
 
-export function Sheet({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+/** Escape, and on Android the back button or swipe, close what is on top instead of leaving the page. */
+export function useDismiss(open: boolean, onClose: () => void) {
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; });
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    const Watcher = (window as { CloseWatcher?: new () => { onclose: (() => void) | null; destroy: () => void } }).CloseWatcher;
+    const watcher = Watcher ? new Watcher() : null;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    if (watcher) watcher.onclose = () => close.current();
+    else window.addEventListener('keydown', onKey);
     return () => {
+      watcher?.destroy();
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, onClose]);
+  }, [open]);
+}
+
+export function Sheet({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  useDismiss(open, onClose);
+  const drag = useDragControls();
+  const isBottomSheet = () => window.matchMedia('(max-width: 639px)').matches;
 
   return createPortal(
     <AnimatePresence>
@@ -341,15 +369,23 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
             animate={{ y: 0, x: 0 }}
             exit={{ y: '100%', transition: { duration: 0.24, ease } }}
             transition={{ type: 'spring', stiffness: 380, damping: 40 }}
+            // On a phone, pull the top down to close.
+            drag="y"
+            dragListener={false}
+            dragControls={drag}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.9 }}
+            onDragEnd={(_, info) => (info.offset.y > 110 || info.velocity.y > 600) && onClose()}
           >
-            <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-line-strong sm:hidden" />
-            <header className="flex items-center justify-between gap-4 px-6 pt-4 pb-3 sm:pt-6">
+            <header onPointerDown={(e) => isBottomSheet() && !(e.target as Element).closest('button, a, input') && drag.start(e)}
+              className="relative flex items-center justify-between gap-4 px-5 pt-6 pb-3 max-sm:touch-none sm:px-6 sm:pt-[max(1.5rem,env(safe-area-inset-top))]">
+              <span aria-hidden className="absolute top-2.5 left-1/2 h-1.5 w-10 -translate-x-1/2 rounded-full bg-line-strong sm:hidden" />
               <div className="min-w-0 text-xl font-medium">{title}</div>
               <IconButton label="Close" onClick={onClose}>
                 <X className="size-5" />
               </IconButton>
             </header>
-            <div className="flex-1 overflow-y-auto px-6 pb-6">{children}</div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-6">{children}</div>
             {footer && <footer className="border-t border-line bg-card/60 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</footer>}
           </motion.aside>
         </div>
@@ -363,6 +399,7 @@ export function Confirm({ open, onClose, onConfirm, title, body, confirmLabel, t
   open: boolean; onClose: () => void; onConfirm: () => void; title: string; body: ReactNode; confirmLabel: string;
   tone?: 'danger' | 'primary'; loading?: boolean; children?: ReactNode;
 }) {
+  useDismiss(open, onClose);
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -370,7 +407,8 @@ export function Confirm({ open, onClose, onConfirm, title, body, confirmLabel, t
           <motion.div className="absolute inset-0 bg-ink/45" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div
             role="alertdialog"
-            className="relative w-full max-w-md rounded-[22px] bg-paper p-6 shadow-[var(--shadow-pop)]"
+            aria-modal="true"
+            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-[22px] bg-paper p-6 shadow-[var(--shadow-pop)]"
             initial={{ opacity: 0, scale: 0.94, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96 }}
@@ -379,7 +417,7 @@ export function Confirm({ open, onClose, onConfirm, title, body, confirmLabel, t
             <h3 className="text-2xl font-medium">{title}</h3>
             <div className="mt-2 text-[14.5px] text-ink-soft">{body}</div>
             {children && <div className="mt-4">{children}</div>}
-            <div className="mt-6 flex justify-end gap-2">
+            <div className="mt-6 flex flex-wrap-reverse justify-end gap-2 max-sm:*:flex-1">
               <Button variant="ghost" onClick={onClose}>Not now</Button>
               <Button variant={tone} onClick={onConfirm} loading={loading}>{confirmLabel}</Button>
             </div>

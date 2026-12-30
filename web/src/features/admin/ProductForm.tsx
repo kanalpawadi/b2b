@@ -154,7 +154,7 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
     if (askSizes && !typedSizes.length) e.catSizes = 'Add the sizes this category comes in.';
     else if (f.tradeId && !chosen.length) e.sizes = 'Choose at least one size.';
     if (!f.name.trim()) e.name = 'Enter the product name.';
-    if (!mrpOk) e.mrp = 'Enter the MRP in rupees, e.g. 249.';
+    if (!mrpOk) e.mrp = 'Enter the MRP in rupees, using numbers only.';
     if (!/^\d+$/.test(f.packOf.trim()) || Number(f.packOf) < 1 || Number(f.packOf) > 999) e.pack_of = 'Enter a whole number of pieces, 1 to 999.';
     if (urlDraft.trim()) e.images = 'Press Add to include the image address you typed, or clear it.';
     else if (!images.length) e.images = 'Add a photo of the product — upload one or paste its web address.';
@@ -232,7 +232,7 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
               <AnimatePresence>
                 {isNew && (
                   <motion.div initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="flex-1">
-                    <Input autoFocus value={f.newTrade} maxLength={80} placeholder="New category name, e.g. Vests" aria-label="New category name" invalid={!!errors.trade} onChange={(e) => set({ newTrade: e.target.value }, 'trade')} />
+                    <Input autoFocus value={f.newTrade} maxLength={80} placeholder="Name of the new category" aria-label="New category name" invalid={!!errors.trade} onChange={(e) => set({ newTrade: e.target.value }, 'trade')} />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -244,23 +244,23 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
               <motion.div key="catsizes" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
                 <Field label={isNew ? 'Sizes (required)' : `Sizes in ${trade?.name ?? 'this category'}`} htmlFor="pcatsizes" error={errors.catSizes}
                   hint="Type each size and press Enter: S, XL, 85, 90 cm, Free Size… They’re kept smallest first, saved with the category, and can be changed later under Categories.">
-                  <TagInput id="pcatsizes" values={typedSizes} maxLength={20} invalid={!!errors.catSizes} placeholder="Type a size and press Enter" onChange={onTypedSizes} />
+                  <TagInput id="pcatsizes" values={typedSizes} maxLength={20} invalid={!!errors.catSizes} placeholder="Type one size, then Enter or +" onChange={onTypedSizes} />
                 </Field>
               </motion.div>
             )}
           </AnimatePresence>
 
           <Field label="Product name" htmlFor="pname" error={errors.name}>
-            <Input id="pname" value={f.name} maxLength={120} invalid={!!errors.name} placeholder="e.g. Men’s Cotton Rib Vest" onChange={(e) => set({ name: e.target.value }, 'name')} />
+            <Input id="pname" value={f.name} maxLength={120} invalid={!!errors.name} placeholder="The design name printed on the box" onChange={(e) => set({ name: e.target.value }, 'name')} />
           </Field>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="MRP" htmlFor="pmrp" error={errors.mrp} hint="Price printed on the piece.">
-              <Input id="pmrp" prefix="₹" inputMode="decimal" value={f.mrp} invalid={!!errors.mrp} placeholder="e.g. 249"
+              <Input id="pmrp" prefix="₹" inputMode="decimal" value={f.mrp} invalid={!!errors.mrp} placeholder="Amount in rupees"
                 onChange={(e) => set({ mrp: e.target.value.replace(/[^\d.]/g, '') }, 'mrp')} />
             </Field>
             <Field label="Pack of (pieces)" htmlFor="ppack" error={errors.pack_of}>
-              <Input id="ppack" inputMode="numeric" value={f.packOf} invalid={!!errors.pack_of} placeholder="e.g. 6" onChange={(e) => set({ packOf: e.target.value.replace(/\D/g, '') }, 'pack_of')} />
+              <Input id="ppack" inputMode="numeric" value={f.packOf} invalid={!!errors.pack_of} placeholder="Pieces in one pack" onChange={(e) => set({ packOf: e.target.value.replace(/\D/g, '') }, 'pack_of')} />
             </Field>
           </div>
 
@@ -283,14 +283,14 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
           </Field>
 
           <Field label="Colours" htmlFor="pcolours" hint="Optional. Type each colour and press Enter.">
-            <TagInput id="pcolours" values={colours} onChange={setColours} placeholder="e.g. White, Black, Skin, Navy" />
+            <TagInput id="pcolours" values={colours} onChange={setColours} placeholder="Type one colour, then Enter or +" />
           </Field>
 
           <div className="space-y-1.5">
             <label htmlFor="purl" className="block text-[13px] font-semibold text-ink-soft">Image (required)</label>
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
-                <Input id="purl" type="url" value={urlDraft} invalid={!!errors.images} placeholder="https://…/photo.jpg"
+                <Input id="purl" type="url" value={urlDraft} invalid={!!errors.images} placeholder="Web address of a photo"
                   onChange={(e) => { setUrlDraft(e.target.value); setErrors((v) => ({ ...v, images: undefined })); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addUrl(); } }} />
               </div>
@@ -309,7 +309,7 @@ function ProductForm({ companyId, companyName, companyLogo, product }: { company
                   <Reorder.Item key={path} value={path} className="relative shrink-0 cursor-grab active:cursor-grabbing" title={isWebUrl(path) ? path : 'Uploaded photo'}>
                     <ProductImage path={path} name={f.name || 'Photo'} className="h-28 w-24" rounded="rounded-xl" />
                     {i === 0 && <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-card/95 px-2 py-0.5 text-[10px] font-bold"><Star className="size-3 fill-marigold text-marigold" />Cover</span>}
-                    <button type="button" onClick={() => setImages(images.filter((x) => x !== path))} aria-label="Remove image" className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-ink/70 text-white">
+                    <button type="button" onClick={() => setImages(images.filter((x) => x !== path))} aria-label="Remove image" className="absolute top-1.5 right-1.5 tap grid size-6 place-items-center rounded-full bg-ink/70 text-white">
                       <X className="size-3.5" />
                     </button>
                   </Reorder.Item>

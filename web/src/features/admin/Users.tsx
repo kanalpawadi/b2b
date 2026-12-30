@@ -89,7 +89,7 @@ function AddAdmin() {
         </div>
       </div>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-2 sm:flex-row">
-        <Input type="email" inputMode="email" autoComplete="off" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="staff@example.com" className="h-11 sm:flex-1" />
+        <Input type="email" inputMode="email" autoComplete="off" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Staff member’s email address" className="h-11 sm:flex-1" />
         <Button type="submit" loading={invite.isPending} icon={<MailPlus className="size-4" />}>Add admin</Button>
       </form>
       {!!invites.data?.length && (
@@ -101,7 +101,7 @@ function AddAdmin() {
                 <span className="min-w-0 flex-1 truncate font-semibold">{i.email}</span>
                 <span className="shrink-0 text-xs text-ink-mute">{relative(i.created_at)}</span>
                 <button onClick={() => cancel.mutate(i.email, { onError: (e) => toast.error(friendlyError(e)) })} aria-label={`Cancel invite for ${i.email}`}
-                  className="grid size-8 shrink-0 place-items-center rounded-full text-ink-mute hover:bg-madder-100 hover:text-madder"><X className="size-4" /></button>
+                  className="tap grid size-8 shrink-0 place-items-center rounded-full text-ink-mute hover:bg-madder-100 hover:text-madder"><X className="size-4" /></button>
               </li>
             ))}
           </ul>

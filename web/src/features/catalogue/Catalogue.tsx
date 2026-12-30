@@ -11,6 +11,9 @@ import { Button, Empty, Segmented, Sheet, Skeleton } from '../../components/ui';
 import { ease, Page } from '../../components/motion';
 import { CompanyLogo } from '../../components/CompanyLogo';
 import { CategoryArt } from '../../components/Artwork';
+import { Tilt } from '../../components/effects/pointer';
+import { DockItem, useDock } from '../../components/effects/scroll';
+import { useTypedHint } from '../../components/effects/text';
 import { ProductImage } from './Swatch';
 import { ProductDetail } from './ProductDetail';
 import { catalogueLink } from './links';
@@ -62,6 +65,9 @@ export function Catalogue() {
     return () => window.clearTimeout(t);
   }, [draft, q, change]);
 
+  const box = useRef<HTMLInputElement>(null);
+  const dock = useDock();
+
   // Each filter only offers what the other one still leaves something in.
   const live = counts.data ?? [];
   const brands = (companies.data ?? []).filter((c) => c.id === brand || live.some((r) => r.company_id === c.id && (!category || r.trade_id === category)));
@@ -96,6 +102,9 @@ export function Catalogue() {
     return m;
   }, [lines]);
 
+  const hint = `Search ${brandRow?.name ?? 'all designs'}`;
+  useTypedHint(box, hint, q ? [] : categories.map((t) => t.name.toLowerCase()));
+
   const filtered = Boolean(brand || category || q);
   return (
     <Page>
@@ -109,20 +118,20 @@ export function Catalogue() {
         </div>
       </header>
 
-      <Strip label="Brands">
-        <BrandTile on={!brand} onClick={() => change({ brand: null })} name="All brands"><LayoutGrid className="size-5" /></BrandTile>
+      <Strip label="Brands" {...dock.track}>
+        <DockItem mouse={dock.mouse}><BrandTile on={!brand} onClick={() => change({ brand: null })} name="All brands"><LayoutGrid className="size-5" /></BrandTile></DockItem>
         {brands.map((c) => (
-          <BrandTile key={c.id} on={c.id === brand} onClick={() => change({ brand: c.id === brand ? null : c.id })} name={c.name}>
+          <DockItem key={c.id} mouse={dock.mouse}><BrandTile on={c.id === brand} onClick={() => change({ brand: c.id === brand ? null : c.id })} name={c.name}>
             <CompanyLogo path={c.logo_path} name={c.name} className="size-full rounded-none border-0" />
-          </BrandTile>
+          </BrandTile></DockItem>
         ))}
       </Strip>
 
-      <div className="sticky top-16 z-20 -mx-4 bg-paper/92 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
+      <div className="unstick-short sticky top-[calc(4rem+env(safe-area-inset-top))] z-20 -mx-4 bg-paper/92 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
         <label className="flex h-11 min-w-0 items-center gap-2.5 rounded-full border border-line bg-card px-4 transition focus-within:border-indigo focus-within:ring-4 focus-within:ring-indigo/10">
           <Search className="size-[18px] shrink-0 text-ink-mute" />
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Search ${brandRow?.name ?? 'all designs'}`} aria-label="Search designs" className="h-full w-full min-w-0 bg-transparent text-[15px] focus:outline-none" />
-          {draft && <button onClick={() => { setDraft(''); change({ q: null }); }} aria-label="Clear search" className="grid size-7 shrink-0 place-items-center"><X className="size-4 text-ink-mute" /></button>}
+          <input ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={hint} aria-label="Search designs" className="h-full w-full min-w-0 bg-transparent text-[15px] focus:outline-none" />
+          {draft && <button onClick={() => { setDraft(''); change({ q: null }); }} aria-label="Clear search" className="tap grid size-7 shrink-0 place-items-center"><X className="size-4 text-ink-mute" /></button>}
         </label>
         <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6" role="group" aria-label="Categories">
           <CategoryPill on={!category} onClick={() => change({ category: null })}>All categories</CategoryPill>
@@ -169,8 +178,8 @@ export function Catalogue() {
   );
 }
 
-function Strip({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div role="group" aria-label={label} className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 py-1.5 sm:-mx-6 sm:px-6">{children}</div>;
+function Strip({ label, children, ...rest }: { label: string } & React.HTMLAttributes<HTMLDivElement>) {
+  return <div role="group" aria-label={label} {...rest} className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 py-1.5 sm:-mx-6 sm:px-6 pointer-fine:pt-5">{children}</div>;
 }
 
 function BrandTile({ on, onClick, name, children }: { on: boolean; onClick: () => void; name: string; children: React.ReactNode }) {
@@ -197,15 +206,15 @@ function Grid({ busy, children }: { busy?: boolean; children: React.ReactNode })
 export function DesignCard({ p, index = 0, packs, showBrand, onOpen }: { p: ProductWithRefs; index?: number; packs: number; showBrand?: boolean; onOpen: () => void }) {
   return (
     <motion.li initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, delay: Math.min(index, 11) * 0.035, ease }}>
-      <button onClick={onOpen} aria-label={`${p.name}, ${p.company?.name ?? ''}`} aria-haspopup="dialog" className="group block w-full text-left">
-        <motion.span whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 400, damping: 28 }} className="relative block">
+      <button onClick={onOpen} aria-label={`${p.name}, ${p.company?.name ?? ''}`} aria-haspopup="dialog" data-cursor="View" className="group block w-full text-left">
+        <Tilt>
           <ProductImage path={p.image_paths[0]} name={p.name} category={p.trade?.name} className="aspect-[4/5] w-full shadow-[var(--shadow-lift)] transition-shadow group-hover:shadow-[var(--shadow-pop)]" />
           {packs > 0 && (
             <motion.span initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="tabular absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-marigold px-2 py-1 text-[11px] font-bold text-indigo">
               <ShoppingBag className="size-3" /> {num(packs)}
             </motion.span>
           )}
-        </motion.span>
+        </Tilt>
         <span className="mt-3 block px-0.5">
           <span className="label-caps block truncate !text-[10px]">{showBrand ? p.company?.name : p.trade?.name}</span>
           <span className="mt-0.5 line-clamp-2 font-display text-[16.5px] leading-snug font-medium break-words group-hover:text-indigo sm:text-[18px]">{p.name}</span>

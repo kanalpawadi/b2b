@@ -87,10 +87,10 @@ function AddCategory() {
       </div>
       <form onSubmit={submit} noValidate className="mt-4 space-y-4">
         <Field label="Name" htmlFor="cname" error={errors.name}>
-          <Input id="cname" value={name} maxLength={80} placeholder="e.g. Vests" invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} />
+          <Input id="cname" value={name} maxLength={80} placeholder="The kind of garment" invalid={!!errors.name} onChange={(e) => { setName(e.target.value); setErrors((v) => ({ ...v, name: undefined })); }} />
         </Field>
         <Field label="Sizes (required)" htmlFor="csizes" error={errors.sizes} hint="Type each size and press Enter. Kept smallest first.">
-          <TagInput id="csizes" values={sizes} maxLength={20} invalid={!!errors.sizes} placeholder="Type a size and press Enter"
+          <TagInput id="csizes" values={sizes} maxLength={20} invalid={!!errors.sizes} placeholder="Type one size, then Enter or +"
             onChange={(v) => { setSizes(sortSizes(v)); setErrors((x) => ({ ...x, sizes: undefined })); }} />
         </Field>
         <Button type="submit" className="w-full" loading={create.isPending} icon={<Plus className="size-4" />}>Add category</Button>
@@ -137,8 +137,8 @@ function CategoryCard({ t }: { t: Trade }) {
         ) : (
           <>
             <h3 className="min-w-0 flex-1 truncate font-display text-xl font-medium">{t.name}</h3>
-            <button aria-label={`Rename ${t.name}`} title="Rename" onClick={() => setEditing(true)} className="grid size-9 place-items-center rounded-lg text-ink-mute transition hover:bg-paper-2 hover:text-ink"><Pencil className="size-4" /></button>
-            <button aria-label={`Delete ${t.name}`} title="Delete category" onClick={() => setConfirm(true)} className="grid size-9 place-items-center rounded-lg text-ink-mute transition hover:bg-madder-100 hover:text-madder"><Trash2 className="size-4" /></button>
+            <button aria-label={`Rename ${t.name}`} title="Rename" onClick={() => setEditing(true)} className="tap grid size-9 place-items-center rounded-lg text-ink-mute transition hover:bg-paper-2 hover:text-ink"><Pencil className="size-4" /></button>
+            <button aria-label={`Delete ${t.name}`} title="Delete category" onClick={() => setConfirm(true)} className="tap grid size-9 place-items-center rounded-lg text-ink-mute transition hover:bg-madder-100 hover:text-madder"><Trash2 className="size-4" /></button>
           </>
         )}
       </div>
@@ -150,7 +150,7 @@ function CategoryCard({ t }: { t: Trade }) {
             <motion.span key={s} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
               className="inline-flex items-center gap-1 rounded-full bg-indigo-100 py-1 pr-1 pl-3 text-[13px] font-semibold text-indigo">
               {s}
-              <button type="button" onClick={() => dropSize(s)} aria-label={`Remove size ${s}`} title="Remove size" className="grid size-5 place-items-center rounded-full hover:bg-indigo hover:text-paper">
+              <button type="button" onClick={() => dropSize(s)} aria-label={`Remove size ${s}`} title="Remove size" className="tap grid size-5 place-items-center rounded-full hover:bg-indigo hover:text-paper">
                 <X className="size-3" />
               </button>
             </motion.span>
@@ -159,7 +159,7 @@ function CategoryCard({ t }: { t: Trade }) {
         <form onSubmit={addSize} className="flex items-center">
           <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={60} placeholder="+ Add size" aria-label={`Add a size to ${t.name}`}
             className="h-8 w-28 rounded-full border border-dashed border-line-strong bg-transparent px-3 text-[13px] focus:border-indigo focus:outline-none" />
-          {draft.trim() && <button type="submit" aria-label="Add size" className="ml-1 grid size-8 place-items-center rounded-full bg-indigo text-paper"><Plus className="size-4" /></button>}
+          {draft.trim() && <button type="submit" aria-label="Add size" className="ml-1 tap grid size-8 place-items-center rounded-full bg-indigo text-paper"><Plus className="size-4" /></button>}
         </form>
       </div>
 

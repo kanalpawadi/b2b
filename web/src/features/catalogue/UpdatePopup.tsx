@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
@@ -7,7 +7,7 @@ import { ArrowRight, Building2, Megaphone, PackagePlus, Sparkles, X } from 'luci
 import { useAnnouncements } from '../../lib/queries';
 import { relative } from '../../lib/format';
 import { ease } from '../../components/motion';
-import { Button } from '../../components/ui';
+import { Button, useDismiss } from '../../components/ui';
 import { useMe } from '../auth/AuthProvider';
 import { announcementLink } from './links';
 import type { Announcement } from '../../lib/types';
@@ -65,12 +65,7 @@ export function UpdatePopup() {
     setSeen(at);
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dismiss();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  useDismiss(open, dismiss);
 
   const go = (a: Announcement) => {
     const to = announcementLink(a);
@@ -97,7 +92,7 @@ export function UpdatePopup() {
             transition={{ duration: 0.35, ease }}
           >
             <div className="weave grain relative px-6 pt-6 pb-5 text-paper">
-              <button onClick={dismiss} aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full text-paper/70 transition hover:bg-paper/10 hover:text-paper">
+              <button onClick={dismiss} aria-label="Close" className="absolute top-4 right-4 tap grid size-9 place-items-center rounded-full text-paper/70 transition hover:bg-paper/10 hover:text-paper">
                 <X className="size-5" />
               </button>
               <motion.span initial={{ rotate: -20, scale: 0.6 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 14, delay: 0.15 }}

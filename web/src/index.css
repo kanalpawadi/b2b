@@ -40,10 +40,15 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
+    /* Keeps clear of a sideways phone's camera cut-out. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    overscroll-behavior-y: none;
     font-feature-settings: "ss01", "cv11";
   }
   h1, h2, h3 {
@@ -106,4 +111,108 @@
   opacity: 0.18;
   mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* ---------- working like a phone app ---------- */
+
+button, a, label, select, [role="button"] {
+  touch-action: manipulation;
+}
+nav a, nav button {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+@media (pointer: coarse) {
+  /* iPhones zoom the page when a smaller field is tapped. */
+  input:not([type="checkbox"], [type="radio"]), select, textarea {
+    font-size: 16px;
+  }
+  /* A small button that a finger can still hit: the area around it counts too. */
+  .tap:not(.absolute) {
+    position: relative;
+  }
+  .tap::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+  /* While typing, the keyboard needs the room the tab bar takes. */
+  body:has(input:not([type="checkbox"], [type="radio"]):focus, textarea:focus) .tab-bar {
+    display: none;
+  }
+}
+
+/* A phone held sideways has little height: a slimmer bar, and search scrolls away. */
+@media (max-height: 480px) and (max-width: 1023px) {
+  nav.tab-bar { padding-block: 0.25rem max(0.25rem, env(safe-area-inset-bottom)); }
+  nav.tab-bar a { min-height: 44px; flex-direction: row; gap: 0.5rem; }
+  .unstick-short { position: static; }
+}
+
+/* ---------- effects ---------- */
+
+/* Frosted glass with a lit top edge. */
+.glass {
+  background: linear-gradient(160deg, rgb(255 252 246 / 0.9), rgb(255 252 246 / 0.74));
+  backdrop-filter: blur(18px) saturate(1.7);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -10px 24px -18px rgb(30 42 74 / 0.3), var(--shadow-lift);
+}
+
+/* Light that follows the mouse: on the edge, and faintly inside. */
+.glow { position: relative; }
+.glow::before, .glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.glow::before { background: radial-gradient(280px circle at var(--gx, 50%) var(--gy, 50%), rgb(224 154 44 / 0.2), transparent 70%); }
+.glow::after {
+  z-index: 1;
+  padding: 1.5px;
+  mix-blend-mode: normal;
+  background: radial-gradient(220px circle at var(--gx, 50%) var(--gy, 50%), var(--color-marigold), transparent 75%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* The wave a tap leaves inside a button. */
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 35%, currentColor 70%, transparent 72%);
+  opacity: 0.35;
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripple 0.65s ease-out forwards;
+}
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+/* Slow, soft colour behind dark panels. Phones get the colour without the movement, to save battery. */
+.blob {
+  position: absolute;
+  pointer-events: none;
+  filter: blur(38px);
+  border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glow:hover::before, .glow:hover::after { opacity: 1; }
+  .morph-type { transition: font-weight 0.35s var(--ease-out-soft), color 0.2s; }
+  .group:hover .morph-type { font-weight: 750; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .blob { animation: blob 16s ease-in-out infinite alternate; }
+  @keyframes blob {
+    40% { border-radius: 38% 62% 43% 57% / 60% 38% 62% 40%; transform: translate(14%, -10%) rotate(50deg); }
+    100% { border-radius: 60% 40% 65% 35% / 40% 55% 45% 60%; transform: translate(-10%, 12%) rotate(120deg) scale(1.15); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ripple { display: none; }
 }

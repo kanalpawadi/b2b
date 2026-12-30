@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useLayoutEffect, type ReactNode } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { Bell, Home, Info, LayoutGrid, LogOut, ShoppingBag, UserRound } from 'lucide-react';
+import { Bell, Home, Info, LayoutGrid, LogOut, Search, ShoppingBag, UserRound } from 'lucide-react';
 import { Wordmark } from './Brand';
 import { useAuth, useMe } from '../features/auth/AuthProvider';
 import { useNotifications } from '../lib/queries';
 import { useCart, cartTotals } from '../lib/cart';
 import { Avatar } from './ui';
 import { UpdatePopup } from '../features/catalogue/UpdatePopup';
+import { ShopPalette } from '../features/catalogue/ShopPalette';
+import { Island } from './effects/Island';
+import { openPalette } from './effects/Palette';
 
 export interface NavItem {
   to: string;
@@ -54,6 +57,12 @@ function Badge({ n, inline }: { n: number; inline?: boolean }) {
 function AnimatedOutlet() {
   const location = useLocation();
   const key = location.pathname.split('/').slice(0, 3).join('/');
+  const how = useNavigationType();
+  // A new page starts at its top; going back keeps the place you left.
+  useLayoutEffect(() => {
+    if (how !== 'POP') window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
   return (
     <AnimatePresence mode="wait">
       <motion.div key={key}>
@@ -66,11 +75,11 @@ function AnimatedOutlet() {
 function BottomBar({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation();
   return (
-    <nav className="fixed inset-x-3 bottom-3 z-40 rounded-[22px] border border-line bg-card/90 p-1.5 shadow-[var(--shadow-lift)] backdrop-blur-md lg:hidden pb-[max(0.375rem,env(safe-area-inset-bottom))]">
-      <ul className="flex">
+    <nav aria-label="Main" className="tab-bar glass fixed inset-x-0 bottom-0 z-40 rounded-t-[22px] !border-x-0 !border-b-0 px-[max(0.5rem,env(safe-area-inset-left))] pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
+      <ul className="mx-auto flex max-w-xl gap-1">
         {items.filter((it) => !it.wideOnly).map((it) => (
           <li key={it.to} className="flex-1">
-            <NavLink to={it.to} end={it.end} className="relative flex flex-col items-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold">
+            <NavLink to={it.to} end={it.end} className="relative flex min-h-13 flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition-transform active:scale-95">
               {({ isActive: here }) => { const isActive = here || Boolean(it.covers?.some((p) => pathname.startsWith(p))); return (
                 <>
                   {isActive && <motion.span layoutId="bottom-pill" className="absolute inset-0 rounded-2xl bg-indigo" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
@@ -111,7 +120,9 @@ export function RetailerShell() {
   return (
     <div className="min-h-dvh pb-28 lg:pb-12">
       <UpdatePopup />
-      <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/85 backdrop-blur-md">
+      <ShopPalette />
+      <Island />
+      <header className="sticky top-0 z-30 border-b border-line/70 bg-paper/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6">
           <NavLink to="/"><Wordmark /></NavLink>
           <nav className="hidden items-center gap-1 lg:flex">
@@ -130,6 +141,9 @@ export function RetailerShell() {
             ))}
           </nav>
           <div className="flex items-center gap-1">
+          <button onClick={openPalette} aria-label="Search" title="Search (Ctrl K)" className="mr-1 hidden h-11 items-center gap-2 rounded-full border border-line bg-card px-4 text-sm font-semibold text-ink-mute transition hover:border-indigo hover:text-indigo lg:flex">
+            <Search className="size-4" /> <kbd className="font-sans text-xs">Ctrl K</kbd>
+          </button>
           <motion.button
             onClick={() => navigate('/cart')}
             whileTap={{ scale: 0.95 }}
@@ -151,7 +165,7 @@ export function RetailerShell() {
               </motion.span>
             </AnimatePresence>
           </motion.button>
-          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="grid size-11 place-items-center rounded-full text-ink-soft transition hover:bg-paper-2 hover:text-ink">
+          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="hidden size-11 place-items-center rounded-full text-ink-soft lg:grid transition hover:bg-paper-2 hover:text-ink">
             <LogOut className="size-[18px]" />
           </button>
           </div>
@@ -168,7 +182,7 @@ export function RetailerShell() {
 
 // ---------- Admin: sidebar ----------
 
-export function AdminShell({ items }: { items: NavItem[] }) {
+export function AdminShell({ items, tools }: { items: NavItem[]; tools?: ReactNode }) {
   const me = useMe();
   const { signOut } = useAuth();
   const unread = useUnread();
@@ -181,6 +195,9 @@ export function AdminShell({ items }: { items: NavItem[] }) {
           <Wordmark light />
           <p className="mt-3 inline-flex rounded-full bg-paper/10 px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.16em] text-marigold">Back office</p>
         </div>
+        <button onClick={openPalette} className="relative mx-3 mb-4 flex h-11 items-center gap-3 rounded-xl border border-paper/15 px-3.5 text-sm font-semibold text-paper/70 transition hover:border-marigold hover:text-paper">
+          <Search className="size-4" /><span className="flex-1 text-left">Search</span><kbd className="font-sans text-xs">Ctrl K</kbd>
+        </button>
         <nav className="relative flex-1 space-y-0.5 px-3">
           {withBadges.filter((it) => !it.phoneOnly).map((it) => (
             <NavLink key={it.to} to={it.to} end={it.end} className="relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14.5px] font-semibold">
@@ -203,23 +220,22 @@ export function AdminShell({ items }: { items: NavItem[] }) {
               <span className="block text-[11.5px] text-paper/60">{me.is_owner ? 'Super admin' : 'Admin'}</span>
             </span>
           </Link>
-          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="grid size-9 place-items-center rounded-full text-paper/70 hover:bg-paper/10 hover:text-paper">
+          <button onClick={signOut} aria-label="Sign out" title="Sign out" className="tap grid size-9 place-items-center rounded-full text-paper/70 hover:bg-paper/10 hover:text-paper">
             <LogOut className="size-4" />
           </button>
         </div>
       </aside>
 
-      <div className="min-w-0 pb-28 lg:pb-12">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-line/70 bg-paper/85 px-4 backdrop-blur-md lg:hidden">
-          <Wordmark />
-          <button onClick={signOut} aria-label="Sign out" className="grid size-10 place-items-center rounded-full text-ink-soft hover:bg-paper-2">
-            <LogOut className="size-4" />
-          </button>
+      <div className="min-w-0 pb-44 lg:pb-12">
+        <header className="sticky top-0 z-30 flex h-[calc(4rem+env(safe-area-inset-top))] items-center justify-between border-b border-line/70 bg-paper/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-8 lg:hidden">
+          <NavLink to="/admin"><Wordmark /></NavLink>
+          <Link to="/admin/account" aria-label="Your account" className="grid size-11 place-items-center"><Avatar name={me.full_name} className="size-9" /></Link>
         </header>
         <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-8 sm:pt-10">
           <AnimatedOutlet />
         </main>
       </div>
+      {tools}
       <BottomBar items={withBadges} />
     </div>
   );

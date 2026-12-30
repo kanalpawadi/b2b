@@ -7,7 +7,12 @@ import { Toaster } from 'sonner';
 import { AuthProvider } from './features/auth/AuthProvider';
 import { App } from './App';
 import { reloadForNewVersion } from './lib/staleBuild';
+import { listenForInstall } from './lib/install';
+import { OfflineBar } from './components/OfflineBar';
+import { CursorLabel } from './components/effects/pointer';
 import './index.css';
+
+listenForInstall();
 
 // A tab left open across a deploy asks for files that no longer exist; load the new build instead.
 window.addEventListener('vite:preloadError', () => {
@@ -16,7 +21,7 @@ window.addEventListener('vite:preloadError', () => {
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false },
+    queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: true },
   },
 });
 
@@ -26,12 +31,16 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <MotionConfig reducedMotion="user">
           <AuthProvider>
+            <OfflineBar />
             <App />
+            <CursorLabel />
           </AuthProvider>
         </MotionConfig>
       </BrowserRouter>
       <Toaster
         position="top-center"
+        offset={{ top: 'calc(env(safe-area-inset-top) + 1rem)' }}
+        mobileOffset={{ top: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
         toastOptions={{
           style: { background: 'var(--color-ink)', color: 'var(--color-paper)', border: 'none', borderRadius: '14px', fontFamily: 'var(--font-sans)' },
         }}

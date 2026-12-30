@@ -9,9 +9,12 @@ import { listChild, listParent, Page } from '../../components/motion';
 import { BRAND, MSC_LOGO } from '../../components/Brand';
 import { CompanyLogo } from '../../components/CompanyLogo';
 import { CategoryArt } from '../../components/Artwork';
-import { DesignCard } from './Catalogue';
+import { LiquidArt, trackGlow } from '../../components/effects/pointer';
+import { Coverflow } from '../../components/effects/scroll';
+import { ProductImage } from './Swatch';
 import { announcementLink, catalogueLink } from './links';
 import { useMe } from '../auth/AuthProvider';
+import { InstallCard } from '../../components/InstallCard';
 
 function greeting() {
   const h = new Date().getHours();
@@ -56,6 +59,8 @@ export function RetailerHome() {
   return (
     <Page>
       <section className="weave grain relative mb-8 overflow-hidden rounded-[26px] p-5 text-paper sm:p-8">
+        <span aria-hidden className="blob -top-24 -right-10 size-64 bg-marigold/30" />
+        <span aria-hidden className="blob -bottom-28 left-1/4 size-64 bg-madder/30" />
         <div className="relative flex items-center gap-4 sm:gap-6">
           <motion.div initial={{ scale: 0.85, rotate: -8, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 18, delay: 0.1 }}
             className="grid size-16 shrink-0 place-items-center rounded-2xl bg-paper p-1.5 shadow-[var(--shadow-pop)] sm:size-28 sm:rounded-[22px] sm:p-2.5">
@@ -74,6 +79,7 @@ export function RetailerHome() {
         <Link to="/catalogue" className="relative mt-5 block sm:hidden"><Button variant="accent" className="w-full">Browse everything <ArrowRight className="size-4" /></Button></Link>
       </section>
 
+      <InstallCard dismissible />
       <Updates />
       <Categories />
       <Popular />
@@ -101,10 +107,10 @@ export function RetailerHome() {
             return (
               <motion.li key={c.id} variants={listChild}>
                 <Link to={catalogueLink({ brand: c.id })} className="group block">
-                  <motion.div whileHover={{ y: -5 }} transition={{ type: 'spring', stiffness: 400, damping: 26 }}>
+                  <motion.div onPointerMove={trackGlow} whileHover={{ y: -5 }} transition={{ type: 'spring', stiffness: 400, damping: 26 }} className="glow rounded-2xl">
                     <CompanyLogo path={c.logo_path} name={c.name} className="aspect-square w-full shadow-[var(--shadow-lift)] transition-shadow group-hover:shadow-[var(--shadow-pop)]" />
                   </motion.div>
-                  <p className="mt-3 line-clamp-2 font-display text-[17px] leading-snug font-medium break-words group-hover:text-indigo">{c.name}</p>
+                  <p className="mt-3 morph-type line-clamp-2 font-display text-[17px] leading-snug font-medium break-words group-hover:text-indigo">{c.name}</p>
                   <p className="text-xs text-ink-mute">
                     {n ? `${n.trades} ${n.trades === 1 ? 'category' : 'categories'} · ${n.products} design${n.products === 1 ? '' : 's'}` : 'Coming soon'}
                   </p>
@@ -140,9 +146,9 @@ function Categories() {
           <motion.li key={t.id} variants={listChild} className="w-[124px] shrink-0 snap-start sm:w-[150px]">
             <Link to={catalogueLink({ category: t.id })} className="group block">
               <motion.div whileHover={{ y: -4, rotate: -1 }} transition={{ type: 'spring', stiffness: 400, damping: 22 }}>
-                <CategoryArt category={t} className="aspect-square w-full shadow-[var(--shadow-lift)]" />
+                <LiquidArt><CategoryArt category={t} className="aspect-square w-full shadow-[var(--shadow-lift)]" /></LiquidArt>
               </motion.div>
-              <p className="mt-2.5 truncate font-display text-[16.5px] font-medium group-hover:text-indigo">{t.name}</p>
+              <p className="mt-2.5 morph-type truncate font-display text-[16.5px] font-medium group-hover:text-indigo">{t.name}</p>
               <p className="text-xs text-ink-mute">{t.designs} design{t.designs === 1 ? '' : 's'}</p>
             </Link>
           </motion.li>
@@ -156,8 +162,8 @@ function Categories() {
 function Popular() {
   const navigate = useNavigate();
   const list = useCatalogue({ companyId: null, tradeId: null, search: '', sort: 'popular' });
-  const items = list.data?.pages[0]?.items.slice(0, 4) ?? [];
-  if (items.length < 4) return null;
+  const items = list.data?.pages[0]?.items.slice(0, 10) ?? [];
+  if (items.length < 6) return null;
   return (
     <section className="mb-12" aria-labelledby="pop-h">
       <div className="mb-4 flex items-end justify-between gap-3">
@@ -165,11 +171,10 @@ function Popular() {
           <p className="label-caps">Popular</p>
           <h2 id="pop-h" className="mt-1 text-[26px] leading-tight font-medium">What shops <em className="text-indigo">order most</em></h2>
         </div>
-        <Link to="/catalogue" className="shrink-0 text-sm font-semibold text-indigo hover:underline">See all</Link>
+        <Link to="/catalogue" className="-my-3 shrink-0 py-3 text-sm font-semibold text-indigo hover:underline">See all</Link>
       </div>
-      <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 sm:gap-x-5 lg:grid-cols-4">
-        {items.map((p, i) => <DesignCard key={p.id} p={p} index={i} packs={0} showBrand onOpen={() => navigate(catalogueLink({ product: p.id }))} />)}
-      </ul>
+      <Coverflow items={items} label="Popular designs" name={(p) => p.name} onOpen={(p) => navigate(catalogueLink({ product: p.id }))}
+        render={(p) => <ProductImage path={p.image_paths[0]} name={p.name} category={p.trade?.name} className="pointer-events-none aspect-[4/5] w-full shadow-[var(--shadow-pop)]" />} />
     </section>
   );
 }

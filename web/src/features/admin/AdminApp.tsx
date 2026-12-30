@@ -7,6 +7,7 @@ import { AddCompany, CompanyDetail, CompanyList } from './Companies';
 import { Dashboard } from './Dashboard';
 import { More } from './More';
 import { ProductFormPage } from './ProductForm';
+import { QuickTools } from './QuickTools';
 import { Trades } from './Trades';
 import { UserDetail, Users } from './Users';
 import { OrderBoard } from './office/OrderBoard';
@@ -31,7 +32,7 @@ const nav: NavItem[] = [
 export default function AdminApp() {
   return (
     <Routes>
-      <Route element={<AdminShell items={nav} />}>
+      <Route element={<AdminShell items={nav} tools={<QuickTools />} />}>
         <Route index element={<Dashboard />} />
         <Route path="orders" element={<OrderBoard />} />
         <Route path="orders/new" element={<NewOrder />} />

@@ -10,7 +10,7 @@ the database as Row Level Security policies and SQL functions.
 supabase/
   config.toml                      local CLI config (phone sign-up on)
   migrations/                      schema, RLS, RPCs and storage, applied in name order
-  go-live/                         three queries that update an older live database
+  go-live/                         queries that update an older live database
 web/
   src/lib/          supabase client, typed queries, cart store, formatting
   src/components/   UI kit, motion helpers, app shells
@@ -100,7 +100,8 @@ any active admin's approval.
      `20261110000000_admins_add_admins.sql`, then `20261111000000_categories.sql`, then
      `20261112000000_delete_data.sql`, then `20261113000000_scheduled_updates.sql`, then
      `20261229000000_mrp_for_admins.sql`, then `20261229000100_mrp_private.sql`, then
-     `20261230000000_stock_and_pending.sql`, then `20261230000100_popularity_artwork_edits.sql`.
+     `20261230000000_stock_and_pending.sql`, then `20261230000100_popularity_artwork_edits.sql`,
+     then `20261231000000_security_hardening.sql`.
 
 **Updating a site that is already live** needs a different order, or the
 catalogue stops loading:
@@ -119,6 +120,19 @@ catalogue stops loading:
 Editor: `1-backup.sql`, `2-update.sql` (it stops without changing anything if the
 backup or an earlier file is missing), then `3-after-new-site-is-live.sql`. They
 are only for a database from before this update; a new project doesn't need them.
+
+`4-security.sql` is the security update of December 2026. It can be run at any
+time after `2-update.sql`, before or after the new website.
+
+## Phone app
+
+The website installs like an app: Android and desktop Chrome show an Install
+button on the home page, and iPhones get the Share > Add to Home Screen hint.
+`web/public/sw.js` only shows a "No internet" page; it never stores the app or
+anyone's data, so a new version is live as soon as it is deployed.
+
+Effects live in `web/src/components/effects/`. The ones that follow a mouse
+are off on touch screens, and movement stops for people whose device asks for less.
 
 ### 2. Email sign-in
 In **Authentication → Sign In / Providers → Email**, keep **Email** on.

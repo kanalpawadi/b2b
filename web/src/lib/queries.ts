@@ -1,3 +1,4 @@
+import { searchTerm } from './search';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { removeCompanyLogo, removeProductImages } from './images';
@@ -203,7 +204,7 @@ export function useProducts(f: ProductFilters, opts: { enabled?: boolean } = {})
       if (!f.includeInactive) q = q.eq('is_active', true);
       if (f.companyId) q = q.eq('company_id', f.companyId);
       if (f.tradeId) q = q.eq('trade_id', f.tradeId);
-      const term = f.search?.trim().replace(/[%,()]/g, ' ');
+      const term = searchTerm(f.search);
       if (term) q = q.or(`name.ilike.%${term}%,sku.ilike.%${term}%`);
       const rows = await unwrap<ProductWithRefs[]>(q);
       return rows.map(sortPacks).map((p) => (f.includeInactive ? p : { ...p, packs: p.packs.filter((k) => k.is_active) }));
@@ -330,10 +331,10 @@ export function useOrders(opts: { status?: OrderStatus | 'all'; retailerId?: str
       let q = supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(200);
       if (opts.status && opts.status !== 'all') q = q.eq('status', opts.status);
       if (opts.retailerId) q = q.eq('retailer_id', opts.retailerId);
-      const term = opts.search?.trim().replace(/[%,()]/g, ' ');
+      const term = searchTerm(opts.search);
       if (term) {
-        q = /^\d+$/.test(term)
-          ? q.eq('order_number', Number(term))
+        q = /^#?\d{1,12}$/.test(term)
+          ? q.eq('order_number', Number(term.replace('#', '')))
           : q.or(`shop_name.ilike.%${term}%,retailer_name.ilike.%${term}%,city.ilike.%${term}%`);
       }
       return unwrap<Order[]>(q);

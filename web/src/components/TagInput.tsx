@@ -50,7 +50,7 @@ export function TagInput({ id, values, onChange, placeholder, suggestions = [], 
             <motion.span key={v} layout initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
               className="inline-flex items-center gap-1 rounded-full bg-indigo-100 py-1 pr-1 pl-3 text-[13px] font-semibold text-indigo">
               {v}
-              <button type="button" onClick={() => onChange(values.filter((x) => x !== v))} aria-label={`Remove ${v}`} className="grid size-5 place-items-center rounded-full hover:bg-indigo hover:text-paper">
+              <button type="button" onClick={() => onChange(values.filter((x) => x !== v))} aria-label={`Remove ${v}`} className="tap grid size-5 place-items-center rounded-full hover:bg-indigo hover:text-paper">
                 <X className="size-3" />
               </button>
             </motion.span>
@@ -64,10 +64,11 @@ export function TagInput({ id, values, onChange, placeholder, suggestions = [], 
           onBlur={() => draft.trim() && add(draft)}
           placeholder={values.length ? '' : placeholder}
           maxLength={maxLength}
+          enterKeyHint="enter"
           className="h-8 min-w-28 flex-1 bg-transparent px-1.5 text-[15px] focus:outline-none"
         />
         {draft.trim() && (
-          <button type="button" onClick={() => add(draft)} aria-label="Add" className="grid size-8 place-items-center rounded-full bg-indigo text-paper">
+          <button type="button" onClick={() => add(draft)} aria-label="Add" className="tap grid size-8 place-items-center rounded-full bg-indigo text-paper">
             <Plus className="size-4" />
           </button>
         )}
@@ -75,7 +76,7 @@ export function TagInput({ id, values, onChange, placeholder, suggestions = [], 
       {open.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {open.map((s) => (
-            <button key={s} type="button" onClick={() => add(s)} className="rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-xs font-semibold text-ink-mute transition hover:border-indigo hover:text-indigo">
+            <button key={s} type="button" onClick={() => add(s)} className="rounded-full border border-dashed border-line-strong px-2.5 py-0.5 pointer-coarse:py-2.5 text-xs font-semibold text-ink-mute transition hover:border-indigo hover:text-indigo">
               + {s}
             </button>
           ))}

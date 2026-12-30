@@ -80,7 +80,7 @@ describe('brand, category, search and pages', () => {
 
 describe('the last steps admins couldn’t edit', () => {
   it('edits an update after posting it, but nothing else about it', async () => {
-    const [a] = await o.db.as<{ id: string }>(o.admin, `insert into public.announcements (kind, title, body) values ('announcement', 'Diwali ofer', 'x') returning id`);
+    const [a] = await o.db.as<{ id: string }>(o.admin, `insert into public.announcements (title, body) values ('Diwali ofer', 'x') returning id`);
     await o.db.as(o.admin, `update public.announcements set title = 'Diwali offer' where id = $1`, [a!.id]);
     expect((await o.db.as<{ title: string }>(o.shops[0]!.id, 'select title from public.announcements where id = $1', [a!.id]))[0]!.title).toBe('Diwali offer');
     await expect(o.db.as(o.admin, `update public.announcements set kind = 'new_product' where id = $1`, [a!.id])).rejects.toThrow(/permission denied/);

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Eraser, LogOut, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase, friendlyError } from '../../lib/supabase';
@@ -8,6 +9,7 @@ import { Avatar, Button, Card, Confirm, Field, Input, PageHeader, Select } from 
 import { Page } from '../../components/motion';
 import { useAuth, useMe } from '../auth/AuthProvider';
 import { STATES } from '../auth/states';
+import { InstallCard } from '../../components/InstallCard';
 import { useClearAllData } from '../../lib/queries';
 
 export function Account() {
@@ -26,7 +28,7 @@ export function Account() {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const gst = form.gst_number.trim().toUpperCase();
-    if (gst && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gst)) return toast.error('A GSTIN is 15 characters, e.g. 27ABCDE1234F1Z5');
+    if (gst && !/^[0-9]{2}[A-Z0-9]{13}$/.test(gst)) return toast.error('A GSTIN has 15 characters: 2 numbers, then 13 letters or numbers');
     if (form.full_name.trim().length < 2) return toast.error('Enter your full name');
     setSaving(true);
     const { error } = await supabase.from('profiles').update({
@@ -67,9 +69,15 @@ export function Account() {
             <div className="flex justify-between gap-2"><dt className="text-ink-mute">Member since</dt><dd className="font-semibold">{dateOnly(me.created_at)}</dd></div>
           </dl>
           <Button variant="outline" className="mt-6 w-full" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
+          <p className="mt-4 flex flex-wrap justify-center gap-x-5 text-sm font-semibold text-ink-soft lg:hidden">
+            {me.role === 'retailer' && <Link to="/about" className="py-2">About us</Link>}
+            <Link to="/privacy" className="py-2">Privacy</Link>
+            <Link to="/terms" className="py-2">Terms</Link>
+          </p>
         </Card>
 
         <div className="space-y-6">
+          <InstallCard />
           <Card className="p-6">
             <h2 className="mb-5 text-2xl font-medium">Shop details</h2>
             <form onSubmit={save} className="grid gap-5 sm:grid-cols-2">

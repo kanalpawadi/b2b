@@ -60,7 +60,7 @@ export function OrderPendingSheet({ row: r, onClose }: { row: PendingRow; onClos
           <div><p className="text-[13px] font-semibold text-ink-soft">Packs still to send</p><p className="text-xs text-ink-mute">0 to {num(most)}. For more, <Link to={`/admin/orders/${r.order_id}/edit`} className="font-semibold text-indigo hover:underline">edit the order</Link>.</p></div>
           <PackBox label="Packs still to send" value={value} onChange={setValue} invalid={n > most} />
         </div>
-        <Field label="Note (office only)" htmlFor="p-note"><Input id="p-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Expected next week" /></Field>
+        <Field label="Note (office only)" htmlFor="p-note"><Input id="p-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="When it is expected, or who to call" /></Field>
         <ReasonField value={reason} onChange={setReason} ideas={CLOSE_IDEAS} label="Reason for the change" />
       </div>
     </Sheet>
@@ -134,7 +134,7 @@ export function EntrySheet({ row, all, onClose }: { row: PendingRow | null; all:
         </div>
         <div className="flex items-center justify-between gap-4"><p className="text-[13px] font-semibold text-ink-soft">Packs</p><PackBox label="Packs" value={value} onChange={setValue} placeholder="0" /></div>
         <div className="space-y-2"><p className="text-[13px] font-semibold text-ink-soft">For</p><ShopPicker value={shop} onChange={setShop} office details={false} /></div>
-        <Field label="Note (optional)" htmlFor="e-note"><Input id="e-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Asked on the phone" /></Field>
+        <Field label="Note (optional)" htmlFor="e-note"><Input id="e-note" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="How the request came, or when it is needed" /></Field>
       </div>
       <Confirm open={closing} onClose={() => setClosing(false)} loading={close.isPending} title="Close this entry?" confirmLabel="Close entry" body="It leaves both lists. The record is kept with your reason."
         onConfirm={async () => { if (row && await attempt(close.mutateAsync({ id: row.entry_id, reason }), 'Entry closed')) onClose(); }}>

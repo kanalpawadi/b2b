@@ -540,8 +540,8 @@ function RetailerUpdates() {
       <p className="label-caps">Retailer home page</p>
       <p className="mt-1 font-display text-2xl font-medium">Updates</p>
       <form onSubmit={submit} className="mt-4 space-y-2">
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Headline, e.g. Diwali dispatch schedule" aria-label="Headline" className="h-11" />
-        <TextArea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} placeholder="Details (optional)" aria-label="Details" className="min-h-16" />
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} placeholder="Headline shops will read first" aria-label="Headline" className="h-11" />
+        <TextArea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} placeholder="More details, if needed" aria-label="Details" className="min-h-16" />
         <AnimatePresence initial={false}>
           {scheduling && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">

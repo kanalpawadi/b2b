@@ -36,7 +36,7 @@ function PasswordInput(props: { id: string; value: string; onChange: (v: string)
   return (
     <div className="relative">
       <Input id={props.id} type={show ? 'text' : 'password'} value={props.value} onChange={(e) => props.onChange(e.target.value)} invalid={props.invalid} autoComplete={props.autoComplete} className="pr-12" />
-      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-full text-ink-mute hover:text-ink">
+      <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-1/2 right-2 tap grid size-9 -translate-y-1/2 place-items-center rounded-full text-ink-mute hover:text-ink">
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </div>
@@ -155,7 +155,7 @@ export function SignIn() {
     >
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Field label="Email" htmlFor="email" error={errors.email}>
-          <Input id="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
+          <Input id="email" type="email" inputMode="email" autoComplete="email" placeholder="Your email address" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
         </Field>
         <Field label="Password" htmlFor="password" error={errors.password}>
           <PasswordInput id="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} invalid={!!errors.password} autoComplete="current-password" />
@@ -210,7 +210,7 @@ function SignUpForm({ staff }: { staff?: boolean }) {
             <Input id="full_name" autoComplete="name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} invalid={!!errors.full_name} />
           </Field>
           <Field label="Email" htmlFor="email" error={errors.email} hint={staff ? 'Use your work email.' : 'You’ll sign in with this.'}>
-            <Input id="email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
+            <Input id="email" type="email" inputMode="email" autoComplete="email" placeholder="Your email address" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} invalid={!!errors.email} />
           </Field>
           <Field label="Create a password" htmlFor="password" error={errors.password} hint="At least 8 characters.">
             <PasswordInput id="password" value={form.password} onChange={(v) => setForm({ ...form, password: v })} invalid={!!errors.password} autoComplete="new-password" />
@@ -417,7 +417,7 @@ const shopSchema = z.object({
   full_name: z.string().trim().min(2, 'Enter your full name').max(80),
   phone: z.string().refine((v) => toE164(v) !== null, 'Enter a 10-digit Indian mobile number'),
   shop_name: z.string().trim().min(2, 'Enter your shop name').max(120),
-  gst_number: z.string().trim().toUpperCase().refine((v) => !v || /^[0-9]{2}[A-Z0-9]{13}$/.test(v), 'A GSTIN is 15 characters, e.g. 27ABCDE1234F1Z5'),
+  gst_number: z.string().trim().toUpperCase().refine((v) => !v || /^[0-9]{2}[A-Z0-9]{13}$/.test(v), 'A GSTIN has 15 characters: 2 numbers, then 13 letters or numbers'),
   area: z.string().trim().max(120),
   city: z.string().trim().min(2, 'Enter your city').max(80),
   state: z.string().min(2, 'Choose your state'),
