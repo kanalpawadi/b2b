@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowLeft, Ban, Check, ChevronRight, MailPlus, Pencil, Phone, ShieldCheck, Trash2, Users as UsersIcon, X } from 'lucide-react';
+import { ArrowLeft, Ban, Check, ChevronRight, MailPlus, Pencil, Phone, Search, ShieldCheck, Trash2, Users as UsersIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAdminInvites, useCancelInvite, useDeleteAccount, useDirectory, useDirectoryEntry, useInviteAdmin, useOrders, useSetAccountStatus } from '../../lib/queries';
 import { friendlyError } from '../../lib/supabase';
 import { dateOnly, displayPhone, num, relative } from '../../lib/format';
 import type { DirectoryEntry } from '../../lib/types';
-import { AccountPill, Avatar, Button, Card, Confirm, Empty, Field, Input, OrderPill, PageHeader, Segmented, Skeleton } from '../../components/ui';
+import { AccountPill, Avatar, Button, Card, Confirm, Empty, Field, Input, OrderPill, Segmented, Skeleton } from '../../components/ui';
 import { listChild, listParent, Page } from '../../components/motion';
+import { trackGlow } from '../../components/effects/pointer';
 import { useMe } from '../auth/AuthProvider';
 import { ShopSheet } from './ShopSheet';
 
@@ -20,22 +21,66 @@ export function Users() {
   const [search, setSearch] = useState('');
   const dir = useDirectory();
 
-  const pending = dir.data?.filter((u) => u.role === 'admin' && u.status === 'pending') ?? [];
+  const all = dir.data ?? [];
+  const retailersCount = all.filter((u) => u.role === 'retailer').length;
+  const adminsCount = all.filter((u) => u.role === 'admin' && u.status !== 'pending').length;
+  const pending = all.filter((u) => u.role === 'admin' && u.status === 'pending');
   const term = search.trim().toLowerCase();
-  const rows = (dir.data ?? [])
+  const rows = all
     .filter((u) => (tab === 'retailers' ? u.role === 'retailer' : tab === 'admins' ? u.role === 'admin' && u.status !== 'pending' : u.role === 'admin' && u.status === 'pending'))
     .filter((u) => !term || [u.full_name, u.shop_name, u.city, u.phone, u.email].some((v) => v?.toLowerCase().includes(term)));
 
   return (
     <Page>
-      <PageHeader eyebrow="People" title={<>Users <em className="text-indigo">&amp;</em> admins</>} />
+      <section className="weave grain relative mb-6 overflow-hidden rounded-[24px] bg-gradient-to-br from-indigo via-wine to-maroon p-5 text-paper shadow-[var(--shadow-lift)] sm:p-7">
+        <span aria-hidden className="blob -top-16 -right-10 size-56 bg-rose/35" />
+        <span aria-hidden className="blob -bottom-20 left-1/3 size-56 bg-blush/30" />
+        <span aria-hidden className="blob -top-12 left-1/2 size-44 bg-saffron/25" />
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-blush-100 uppercase">People</p>
+            <h1 className="mt-1 text-[30px] leading-[1.06] font-medium sm:text-[38px]">
+              Users <em className="text-blush">&amp;</em> admins
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button onClick={() => setParams({ tab: 'retailers' })} className="inline-flex items-center gap-1.5 rounded-full bg-rose/25 px-3.5 py-1.5 text-xs font-bold text-rose-100 ring-1 ring-blush/45 transition hover:bg-rose/35">
+              <span className="size-2 rounded-full bg-blush" />
+              {num(retailersCount)} Users
+            </button>
+            <button onClick={() => setParams({ tab: 'admins' })} className="inline-flex items-center gap-1.5 rounded-full bg-plum/30 px-3.5 py-1.5 text-xs font-bold text-plum-100 ring-1 ring-plum/50 transition hover:bg-plum/40">
+              <span className="size-2 rounded-full bg-plum-100" />
+              {num(adminsCount)} Admins
+            </button>
+            {pending.length > 0 && (
+              <button onClick={() => setParams({ tab: 'pending' })} className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-maroon to-rose px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110">
+                {num(pending.length)} Pending
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <Segmented id="users" value={tab} onChange={(t) => setParams({ tab: t })} options={[
           { value: 'retailers', label: 'Users' },
           { value: 'admins', label: 'Admins' },
-          { value: 'pending', label: <>Requests{pending.length > 0 && <span className="ml-1.5 rounded-full bg-marigold px-1.5 text-[11px] text-indigo">{pending.length}</span>}</> },
+          { value: 'pending', label: <>Requests{pending.length > 0 && <span className="ml-1.5 rounded-full bg-gradient-to-r from-maroon to-rose px-1.5 text-[11px] font-bold text-white">{pending.length}</span>}</> },
         ]} />
-        <Input className="h-10 max-w-xs rounded-full" placeholder="Name, shop, city, phone or email" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <label className="flex h-10 w-full max-w-xs items-center gap-2 rounded-full border border-line bg-card px-3.5 transition focus-within:border-rose focus-within:ring-4 focus-within:ring-rose/15">
+          <Search className="size-4 shrink-0 text-ink-mute" />
+          <input
+            className="h-full w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-mute focus:outline-none"
+            placeholder="Name, shop, city, phone or email"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button type="button" onClick={() => setSearch('')} aria-label="Clear search" className="grid size-6 shrink-0 place-items-center rounded-full text-ink-mute hover:bg-rose-100 hover:text-rose">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </label>
       </div>
 
       {tab === 'admins' && <AddAdmin />}
@@ -80,9 +125,9 @@ function AddAdmin() {
   };
 
   return (
-    <Card className="mb-6 p-5">
+    <Card className="mb-6 border-t-4 border-t-maroon p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 text-indigo"><MailPlus className="size-5" /></span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-maroon to-rose text-white shadow-sm"><MailPlus className="size-5" /></span>
         <div className="min-w-0">
           <p className="font-display text-xl font-medium">Add an admin</p>
           <p className="text-sm text-ink-mute">Enter their email. If they already have an account they become an admin now; otherwise as soon as they register.</p>
@@ -111,25 +156,45 @@ function AddAdmin() {
   );
 }
 
+const ROW_ACCENTS = [
+  { bar: 'bg-gradient-to-b from-maroon to-rose', ring: 'ring-2 ring-rose/45' },
+  { bar: 'bg-gradient-to-b from-rose to-blush', ring: 'ring-2 ring-blush/55' },
+  { bar: 'bg-gradient-to-b from-wine to-plum', ring: 'ring-2 ring-plum/45' },
+  { bar: 'bg-gradient-to-b from-turquoise to-indigo', ring: 'ring-2 ring-turquoise/45' },
+  { bar: 'bg-gradient-to-b from-saffron to-maroon', ring: 'ring-2 ring-saffron/55' },
+];
+
 function UserRow({ u }: { u: DirectoryEntry }) {
+  const displayName = u.shop_name ?? u.full_name;
+  const accentIdx = [...displayName].reduce((h, c) => h + c.charCodeAt(0), 0) % ROW_ACCENTS.length;
+  const accent = ROW_ACCENTS[accentIdx]!;
+  const packs = Number(u.packs_ordered);
+
   return (
-    <Link to={`/admin/users/${u.id}`} className="group flex items-center gap-4 rounded-2xl border border-line bg-card p-4 transition hover:border-line-strong hover:shadow-[var(--shadow-lift)]">
-      <Avatar name={u.shop_name ?? u.full_name} />
+    <Link
+      to={`/admin/users/${u.id}`}
+      onPointerMove={trackGlow}
+      className="card-interactive glow group relative flex items-center gap-4 overflow-hidden rounded-2xl border border-line bg-card p-4 pl-5 hover:border-rose/60"
+    >
+      <span aria-hidden className={`absolute inset-y-2.5 left-1.5 w-1 rounded-full ${accent.bar}`} />
+      <Avatar name={displayName} className={accent.ring} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <p className="truncate font-semibold">{u.shop_name ?? u.full_name}</p>
+          <p className="truncate font-semibold transition-colors group-hover:text-maroon">{displayName}</p>
           {u.status !== 'active' && <AccountPill status={u.status} />}
-          {u.is_owner && <span className="rounded-full bg-indigo px-2 py-0.5 text-[10.5px] font-bold text-paper">Super admin</span>}
+          {u.is_owner && <span className="rounded-full bg-gradient-to-r from-maroon via-rose to-blush px-2.5 py-0.5 text-[10.5px] font-bold text-white shadow-sm">Super admin</span>}
         </div>
         <p className="truncate text-sm text-ink-mute">{u.shop_name ? `${u.full_name} · ` : ''}{u.city ?? u.email ?? displayPhone(u.phone)}</p>
       </div>
       {u.role === 'retailer' && (
         <div className="hidden text-right sm:block">
-          <p className="tabular font-bold">{num(Number(u.packs_ordered))} packs</p>
-          <p className="text-xs text-ink-mute">{u.order_count} orders{u.last_order_at ? ` · ${relative(u.last_order_at)}` : ''}</p>
+          <span className={`tabular inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${packs > 0 ? 'bg-rose-100 text-maroon' : 'bg-paper-2 text-ink-soft'}`}>
+            {num(packs)} packs
+          </span>
+          <p className="mt-1 text-xs text-ink-mute">{u.order_count} orders{u.last_order_at ? ` · ${relative(u.last_order_at)}` : ''}</p>
         </div>
       )}
-      <ChevronRight className="size-5 text-ink-mute transition group-hover:translate-x-0.5" />
+      <ChevronRight className="size-5 text-ink-mute transition group-hover:translate-x-1 group-hover:text-rose" />
     </Link>
   );
 }

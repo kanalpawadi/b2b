@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ArrowRight, Building2, Megaphone, PackagePlus, Sparkles } from 'lucide-react';
+import { ArrowRight, Building2 } from 'lucide-react';
 import { useAnnouncements, useCatalogue, useCompanies, useCompanyTrades, useTrades } from '../../lib/queries';
 import { dateTime, relative } from '../../lib/format';
 import { Button, Empty, Skeleton } from '../../components/ui';
@@ -59,8 +59,9 @@ export function RetailerHome() {
   return (
     <Page>
       <section className="weave grain relative mb-8 overflow-hidden rounded-[26px] p-5 text-paper sm:p-8">
-        <span aria-hidden className="blob -top-24 -right-10 size-64 bg-marigold/30" />
-        <span aria-hidden className="blob -bottom-28 left-1/4 size-64 bg-madder/30" />
+        <span aria-hidden className="blob -top-24 -right-10 size-64 bg-saffron/35" />
+        <span aria-hidden className="blob -bottom-28 left-1/4 size-64 bg-coral/35" />
+        <span aria-hidden className="blob -top-16 left-1/2 size-52 bg-turquoise/25" />
         <div className="relative flex items-center gap-4 sm:gap-6">
           <motion.div initial={{ scale: 0.85, rotate: -8, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 220, damping: 18, delay: 0.1 }}
             className="grid size-16 shrink-0 place-items-center rounded-2xl bg-paper p-1.5 shadow-[var(--shadow-pop)] sm:size-28 sm:rounded-[22px] sm:p-2.5">
@@ -179,10 +180,22 @@ function Popular() {
   );
 }
 
-const kindIcon = {
-  company_added: <Building2 className="size-4" />,
-  product_added: <PackagePlus className="size-4" />,
-  announcement: <Megaphone className="size-4" />,
+const kindBadge = {
+  company_added: (
+    <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-turquoise to-indigo text-white shadow-sm">
+      <Building2 className="size-4" />
+    </span>
+  ),
+  product_added: (
+    <span className="grid size-9 place-items-center overflow-hidden rounded-full ring-2 ring-turquoise/45 shadow-sm">
+      <img src="/icons/product-added.webp" alt="" className="size-full object-cover" />
+    </span>
+  ),
+  announcement: (
+    <span className="grid size-9 place-items-center overflow-hidden rounded-full ring-2 ring-coral/40 shadow-sm">
+      <img src="/icons/announcement.webp" alt="" className="size-full object-cover" />
+    </span>
+  ),
 };
 
 function Updates() {
@@ -202,8 +215,11 @@ function Updates() {
 
   return (
     <section className="mb-10" aria-labelledby="updates-h">
-      <div className="mb-3 flex items-center gap-2">
-        <Sparkles className="size-4 text-marigold" />
+      <div className="mb-3 flex items-center gap-2.5">
+        <motion.span whileHover={{ rotate: 8, scale: 1.1 }} transition={{ type: 'spring', stiffness: 400, damping: 18 }}
+          className="grid size-7 place-items-center overflow-hidden rounded-lg border border-marigold/70 bg-indigo shadow-sm">
+          <img src="/icons/updates-badge.webp" alt="" className="size-full object-cover" />
+        </motion.span>
         <h2 id="updates-h" className="label-caps">Latest updates</h2>
       </div>
       <motion.ul variants={listParent} initial="hidden" animate="show" className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:scroll-px-6 sm:px-6">
@@ -213,20 +229,18 @@ function Updates() {
           const body = (
             <>
               <div className="flex items-center justify-between gap-2">
-                <span className={a.kind === 'announcement' ? 'grid size-8 place-items-center rounded-full bg-indigo text-paper' : 'grid size-8 place-items-center rounded-full bg-marigold-100 text-[#8a5a10]'}>
-                  {kindIcon[a.kind]}
-                </span>
-                {fresh && <span className="rounded-full bg-madder px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase">New</span>}
+                {kindBadge[a.kind]}
+                {fresh && <span className="rounded-full bg-gradient-to-r from-coral to-saffron px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase shadow-sm">New</span>}
               </div>
               <p className="mt-3 line-clamp-2 font-semibold leading-snug">{a.title}</p>
               {a.body && <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{a.body}</p>}
               <p className="mt-auto pt-3 text-xs text-ink-mute" title={relative(a.publish_at)}>{dateTime(a.publish_at)}</p>
             </>
           );
-          const cls = 'flex h-full w-[260px] flex-col sm:w-full rounded-2xl border border-line bg-card p-4 transition';
+          const cls = 'card-interactive glow flex h-full w-[260px] flex-col sm:w-full rounded-2xl border border-line bg-card p-4';
           return (
             <motion.li key={a.id} variants={listChild} className="shrink-0 snap-start sm:min-w-[260px] sm:max-w-[420px] sm:flex-1">
-              {to ? <Link to={to} className={`${cls} hover:border-indigo hover:shadow-[var(--shadow-lift)]`}>{body}</Link> : <div className={cls}>{body}</div>}
+              {to ? <Link to={to} onPointerMove={trackGlow} className={`${cls} hover:border-marigold`}>{body}</Link> : <div className={cls}>{body}</div>}
             </motion.li>
           );
         })}

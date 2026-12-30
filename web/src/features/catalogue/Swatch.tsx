@@ -2,6 +2,7 @@ import { useState } from 'react';
 import clsx from 'clsx';
 import { imageUrl } from '../../lib/supabase';
 import { guessGarment } from '../../lib/artwork';
+import { fillsFrame } from '../../lib/fit';
 import { GarmentArt } from '../../components/Artwork';
 
 const DYES = [
@@ -13,20 +14,24 @@ const DYES = [
 ];
 
 /**
- * Product photo in a stitched frame. With no photo it shows the category's
- * garment drawing, or a dyed-cloth swatch when no category is given. The photo is never cropped: whatever its shape, all of it shows.
+ * Product photo that fills its frame. A photo of nearly the same shape is trimmed
+ * a little at the edges. Any other is shown whole, and the rest of the frame takes
+ * the colour of its corner (a corner zoomed far in), so a garment is never cut and
+ * no gap shows. With no photo it shows the garment drawing, or a dyed-cloth swatch.
  */
 export function ProductImage({ path, name, category, className, rounded = 'rounded-2xl' }: { path: string | null | undefined; name: string; category?: string; className?: string; rounded?: string }) {
   const [failed, setFailed] = useState(false);
+  const [whole, setWhole] = useState(false);
   const url = imageUrl(path);
   const [a, b] = DYES[[...name].reduce((h, c) => h + c.charCodeAt(0), 0) % DYES.length]!;
 
   if (url && !failed) {
     return (
-      <div className={clsx('overflow-hidden border border-line bg-card', rounded, className)}>
-        {/* Multiply lets a white studio background melt into the frame. The padding is on the
-            photo, not the frame: a percentage on the frame would be of whatever it sits in. */}
-        <img src={url} alt={name} loading="lazy" decoding="async" onError={() => setFailed(true)} className="size-full object-contain p-[5%] mix-blend-multiply" />
+      <div className={clsx('relative overflow-hidden border border-line bg-card', rounded, className)}>
+        {whole && <img src={url} alt="" aria-hidden className="absolute inset-0 size-full origin-top-left -translate-21 scale-[14] object-cover object-left-top blur-[3px]" />}
+        <img src={url} alt={name} loading="lazy" decoding="async" onError={() => setFailed(true)}
+          onLoad={({ currentTarget: i }) => setWhole(!fillsFrame(i.naturalWidth / i.naturalHeight, i.clientWidth / i.clientHeight))}
+          className={clsx('relative size-full', whole ? 'object-contain' : 'object-cover')} />
       </div>
     );
   }

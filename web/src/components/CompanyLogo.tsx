@@ -12,9 +12,9 @@ export function CompanyLogo({ path, name, className, src }: { path?: string | nu
   const url = src ?? logoUrl(path);
 
   return (
-    <div className={clsx('relative grid place-items-center overflow-hidden rounded-2xl border border-line bg-card', className)}>
+    <div className={clsx('relative grid place-items-center overflow-hidden rounded-2xl border border-line bg-white', className)}>
       {url && !failed ? (
-        <img src={url} alt={`${name} logo`} loading="lazy" onError={() => setFailed(true)} className="size-full object-contain p-[12%]" />
+        <img src={url} alt={`${name} logo`} loading="lazy" onError={() => setFailed(true)} className="size-full object-contain p-[4%]" />
       ) : (
         <span className="font-display text-[clamp(1.1rem,4vw,2rem)] font-medium text-indigo italic">{initials(name) || '?'}</span>
       )}

@@ -184,18 +184,18 @@ function Strip({ label, children, ...rest }: { label: string } & React.HTMLAttri
 
 function BrandTile({ on, onClick, name, children }: { on: boolean; onClick: () => void; name: string; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={on} title={name} className="group w-[68px] shrink-0 text-center">
-      <span className={clsx('mx-auto grid size-[60px] place-items-center overflow-hidden rounded-2xl border bg-card text-indigo transition', on ? 'border-indigo ring-2 ring-indigo ring-offset-2 ring-offset-paper' : 'border-line group-hover:border-line-strong')}>{children}</span>
+    <motion.button whileHover={{ y: -3 }} whileTap={{ scale: 0.94 }} transition={{ type: 'spring', stiffness: 450, damping: 24 }} onClick={onClick} aria-pressed={on} title={name} className="group w-[68px] shrink-0 text-center">
+      <span className={clsx('mx-auto grid size-[60px] place-items-center overflow-hidden rounded-2xl border bg-card text-indigo transition', on ? 'border-coral ring-2 ring-coral ring-offset-2 ring-offset-paper shadow-md' : 'border-line group-hover:border-marigold')}>{children}</span>
       <span className={clsx('mt-2 block truncate text-[11.5px]', on ? 'font-bold text-ink' : 'font-semibold text-ink-mute')}>{name}</span>
-    </button>
+    </motion.button>
   );
 }
 
 function CategoryPill({ on, onClick, art, children }: { on: boolean; onClick: () => void; art?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={on} className={clsx('inline-flex h-10 shrink-0 items-center gap-2 rounded-full border pr-4 text-[13px] font-semibold whitespace-nowrap transition-colors', art ? 'pl-1' : 'pl-4', on ? 'border-indigo bg-indigo text-paper' : 'border-line bg-card text-ink-soft hover:border-line-strong hover:text-ink')}>
+    <motion.button whileHover={{ y: -1.5 }} whileTap={{ scale: 0.96 }} transition={{ type: 'spring', stiffness: 500, damping: 28 }} onClick={onClick} aria-pressed={on} className={clsx('inline-flex h-10 shrink-0 items-center gap-2 rounded-full border pr-4 text-[13px] font-semibold whitespace-nowrap transition-all', art ? 'pl-1' : 'pl-4', on ? 'border-transparent bg-gradient-to-r from-indigo via-indigo-700 to-plum text-paper shadow-[0_6px_18px_-6px_rgb(124_58_237/0.45)]' : 'border-line bg-card text-ink-soft hover:border-marigold hover:text-ink')}>
       {art}<span>{children}</span>
-    </button>
+    </motion.button>
   );
 }
 
@@ -210,7 +210,7 @@ export function DesignCard({ p, index = 0, packs, showBrand, onOpen }: { p: Prod
         <Tilt>
           <ProductImage path={p.image_paths[0]} name={p.name} category={p.trade?.name} className="aspect-[4/5] w-full shadow-[var(--shadow-lift)] transition-shadow group-hover:shadow-[var(--shadow-pop)]" />
           {packs > 0 && (
-            <motion.span initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="tabular absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-marigold px-2 py-1 text-[11px] font-bold text-indigo">
+            <motion.span initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="tabular absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-marigold to-coral px-2.5 py-1 text-[11px] font-bold text-white shadow-md">
               <ShoppingBag className="size-3" /> {num(packs)}
             </motion.span>
           )}

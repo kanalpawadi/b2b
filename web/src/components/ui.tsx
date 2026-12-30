@@ -21,7 +21,7 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants: Record<Variant, string> = {
   primary: 'bg-indigo text-paper hover:bg-indigo-700 shadow-[inset_0_-2px_0_rgb(0_0_0/0.25)]',
-  accent: 'bg-marigold text-indigo hover:brightness-105 shadow-[inset_0_-2px_0_rgb(0_0_0/0.15)]',
+  accent: 'bg-gradient-to-r from-marigold via-saffron to-coral text-indigo font-bold hover:brightness-105 shadow-[0_8px_20px_-6px_rgb(255_94_91/0.45),inset_0_-2px_0_rgb(0_0_0/0.14)]',
   ghost: 'text-ink-soft hover:bg-paper-2 hover:text-ink',
   outline: 'border border-line-strong bg-card text-ink hover:border-indigo hover:text-indigo',
   danger: 'bg-madder text-white hover:brightness-110',
@@ -47,7 +47,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <motion.button
       ref={ref}
-      whileTap={{ scale: 0.97 }}
+      whileHover={disabled || loading ? undefined : { y: -1.5 }}
+      whileTap={{ scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 600, damping: 30 }}
       disabled={disabled || loading}
       className={clsx(
