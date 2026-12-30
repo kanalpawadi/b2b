@@ -10,6 +10,7 @@ the database as Row Level Security policies and SQL functions.
 supabase/
   config.toml                      local CLI config (phone sign-up on)
   migrations/                      schema, RLS, RPCs and storage, applied in name order
+  go-live/                         three queries that update an older live database
 web/
   src/lib/          supabase client, typed queries, cart store, formatting
   src/components/   UI kit, motion helpers, app shells
@@ -113,6 +114,11 @@ catalogue stops loading:
    counted yet work as they did before.
 
 `supabase db push` runs every file in name order, so don't use it for this update.
+
+`supabase/go-live/` has the same steps as three queries to paste into the SQL
+Editor: `1-backup.sql`, `2-update.sql` (it stops without changing anything if the
+backup or an earlier file is missing), then `3-after-new-site-is-live.sql`. They
+are only for a database from before this update; a new project doesn't need them.
 
 ### 2. Email sign-in
 In **Authentication → Sign In / Providers → Email**, keep **Email** on.
